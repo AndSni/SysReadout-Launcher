@@ -37,7 +37,18 @@ fun SysReadoutTheme(oled: Boolean = false, content: @Composable () -> Unit) {
             background = if (oled) black else Palette.bg,
             surface = if (oled) black else Color(0xFF0C120F),
             onSurface = Palette.fg,
-        ),
+        ).let {
+            // Dialogs and menus use the surfaceContainer roles, not surface.
+            if (!oled) it else it.copy(
+                surfaceDim = black,
+                surfaceBright = black,
+                surfaceContainerLowest = black,
+                surfaceContainerLow = black,
+                surfaceContainer = black,
+                surfaceContainerHigh = black,
+                surfaceContainerHighest = black,
+            )
+        },
         content = content,
     )
 }
