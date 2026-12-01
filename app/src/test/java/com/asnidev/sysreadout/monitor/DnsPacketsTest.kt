@@ -71,4 +71,15 @@ class DnsPacketsTest {
         val udp = Packets.buildUdp4(byteArrayOf(10, 0, 0, 5), byteArrayOf(10, 111, 222.toByte(), 2), 40000, 53, query)
         assertNull(Packets.tcpResetFor(udp, udp.size))
     }
+
+    @Test
+    fun aQuestionNameWithControlBytesIsSanitized() {
+        // Label "a\nbat" then "com": a line break must not reach the log.
+        val q = byteArrayOf(
+            0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0,
+            5, 'a'.code.toByte(), 10, 'b'.code.toByte(), 'a'.code.toByte(), 't'.code.toByte(),
+            3, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(), 0, 0, 1, 0, 1,
+        )
+        assertEquals("a bat.com", Dns.question(q)?.name)
+    }
 }

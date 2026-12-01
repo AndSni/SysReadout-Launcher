@@ -126,6 +126,32 @@ class BackupTest {
         assertEquals(1, Backup.skipped(values, known + ("hidden_contacts" to "strings"), setOf("hidden_contacts")))
     }
 
+    private val lockKnown = known + mapOf("snapshot_private" to "bool", "lock_mode" to "string")
+
+    @Test
+    fun lockScreenKeysAreNeverRestored() {
+        val values = mapOf("snapshot_private" to false, "lock_mode" to "SNAPSHOT", "show_clock" to false)
+        assertEquals(
+            mapOf("show_clock" to false),
+            Backup.restorable(values, lockKnown, SettingsStore.NOT_BACKED_UP + SettingsStore.KEPT_ON_RESTORE),
+        )
+    }
+
+    @Test
+    fun lockScreenKeysAreNotCountedAsSkipped() {
+        val values = mapOf("snapshot_private" to false, "lock_mode" to "SNAPSHOT", "show_clock" to "x")
+        assertEquals(
+            1,
+            Backup.skipped(values, lockKnown, SettingsStore.NOT_BACKED_UP + SettingsStore.KEPT_ON_RESTORE),
+        )
+    }
+
+    @Test
+    fun lockScreenKeysStayInTheBackupFile() {
+        val b = Backup(mapOf("snapshot_private" to false, "lock_mode" to "SNAPSHOT"))
+        assertEquals(b, Backup.fromJson(b.toJson(enc), dec))
+    }
+
     @Test
     fun theStoreKnowsItsKeyTypes() {
         val types = SettingsStore.knownTypes

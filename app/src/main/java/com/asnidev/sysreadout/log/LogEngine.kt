@@ -273,7 +273,7 @@ class LogEngine(
         apps.collect { list ->
             labels.clear()
             uidNames.clear()
-            val now = list.associate { it.key.pkg to it.label }
+            val now = list.associate { it.key.pkg to SafeText.line(it.label, 60) }
             val was = lastPackages
             lastPackages = now
             if (was == null || !monitor.value.evSystem) return@collect
@@ -406,7 +406,7 @@ class LogEngine(
         connTable = connTable(socks, m)
     }
 
-    private fun host(ip: String): String? = DnsLog.host(ip) ?: ptr[ip]
+    private fun host(ip: String): String? = (DnsLog.host(ip) ?: ptr[ip])?.let { SafeText.line(it, 253) }
 
     private fun connTable(socks: List<Sock>, m: MonitorPrefs): LogTable? {
         if (!m.conns) return null
@@ -435,9 +435,9 @@ class LogEngine(
             "wakelocks · ${locks.size}",
             if (locks.isEmpty()) "" else "TYPE          APP              TAG",
             if (locks.isEmpty()) listOf("none held") else shown.map {
-                String.format(Locale.US, "%-13s %-16s %s", it.level.take(13), uidLabel(it.uid).take(16), it.tag)
+                String.format(Locale.US, "%-13s %-16s %s", it.level.take(13), uidLabel(it.uid).take(16), SafeText.line(it.tag, 80))
             },
-            shown.map { item("wake:${it.uid}/${it.tag}", "wake", "${uidLabel(it.uid)}  ${it.level}  ${it.tag}") },
+            shown.map { item("wake:${it.uid}/${it.tag}", "wake", "${uidLabel(it.uid)}  ${it.level}  ${SafeText.line(it.tag, 80)}") },
         )
     }
 
@@ -453,7 +453,7 @@ class LogEngine(
         lines.filter { since == null || it.time > since }
             .filterNot { Parsers.isStackTraceLine(it.message) } // one line per error, not its stack trace
             .forEach {
-                val text = "${it.tag}: ${it.message}"
+                val text = SafeText.line("${it.tag}: ${it.message}")
                 val time = (it.time * 1000).toLong()
                 // An app stuck repeating the same error shows once a minute, not on every line.
                 val last = logcatShown[text]
@@ -519,8 +519,8 @@ class LogEngine(
             if (m.evNotif) {
                 NotifLog.since(notifSeen).forEach { n ->
                     notifSeen = maxOf(notifSeen, n.time)
-                    val what = n.category?.let { " · $it" } ?: ""
-                    val title = if (m.notifTitles) n.title?.let { "  \"$it\"" } ?: "" else ""
+                    val what = n.category?.let { " · ${SafeText.line(it, 40)}" } ?: ""
+                    val title = if (m.notifTitles) n.title?.let { "  \"${SafeText.line(it)}\"" } ?: "" else ""
                     emit("ntf", pkgLabel(n.pkg) + what + title, n.time)
                     changed = true
                 }
@@ -556,12 +556,13 @@ class LogEngine(
                 DnsLog.since(dnsSeen).forEach { l ->
                     dnsSeen = maxOf(dnsSeen, l.seq)
                     // Reverse lookups (…in-addr.arpa) are tools resolving IPs, not apps reaching servers.
-                    if (l.name.endsWith(".arpa") || l.name.isEmpty()) return@forEach
-                    val key = "${l.uid}/${l.name}"
+                    val name = SafeText.line(l.name, 253)
+                    if (name.endsWith(".arpa") || name.isEmpty()) return@forEach
+                    val key = "${l.uid}/$name"
                     // Apps repeat lookups constantly; show each app+name once every few minutes.
                     if (l.time - (dnsEmitted[key] ?: 0L) > DNS_REPEAT_MS) {
                         dnsEmitted[key] = l.time
-                        emit("dns", "${uidLabel(l.uid)} → ${l.name}", l.time)
+                        emit("dns", "${uidLabel(l.uid)} → $name", l.time)
                         emitted = true
                     }
                 }
@@ -656,9 +657,10 @@ class LogEngine(
 
     /** The name the user sees for a package: their rename, the launcher label, or the app's own label. */
     private fun appLabel(pkg: String): String? {
-        apps.value.firstOrNull { it.key.pkg == pkg }?.let { return prefs.value.renames[it.key] ?: it.label }
+        apps.value.firstOrNull { it.key.pkg == pkg }?.let { return SafeText.line(prefs.value.renames[it.key] ?: it.label, 60) }
         if (pkg in labels) return labels[pkg]
         val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+            ?.let { SafeText.line(it, 60) }
             ?.takeIf { it.isNotBlank() && it != pkg }
         labels[pkg] = label
         return label
@@ -675,16 +677,17 @@ class LogEngine(
      * processes are named package.part without the usual ":" separator.
      */
     private fun procLabel(p: Proc): String {
-        if (!p.isApp) return p.name
+        if (!p.isApp) return SafeText.line(p.name, 60)
         var pkg = p.name.substringBefore(':')
         val parts = ArrayDeque<String>()
         while (appLabel(pkg) == null && parts.size < 2 && '.' in pkg) {
             parts.addFirst(pkg.substringAfterLast('.'))
             pkg = pkg.substringBeforeLast('.')
         }
-        val label = appLabel(pkg) ?: return shortPkg(p.name)
+        val label = appLabel(pkg) ?: return SafeText.line(shortPkg(p.name), 60)
         val suffix = listOf(parts.joinToString("."), p.name.substringAfter(':', "")).filter { it.isNotEmpty() }
-        return if (suffix.isEmpty()) label else label + ":" + suffix.joinToString(":")
+        // The process name comes from the app itself: sanitized like the label.
+        return SafeText.line(if (suffix.isEmpty()) label else label + ":" + suffix.joinToString(":"), 60)
     }
 
     /**
@@ -707,7 +710,7 @@ class LogEngine(
             0 -> "root"
             1000 -> "system"
             SHELL_UID -> "shell"
-            else -> apps.value.firstOrNull { it.uid == uid }?.let { prefs.value.renames[it.key] ?: it.label }
+            else -> apps.value.firstOrNull { it.uid == uid }?.let { SafeText.line(prefs.value.renames[it.key] ?: it.label, 60) }
                 ?: packagesFor(myUser * PER_USER_RANGE + appId).let { pkgs ->
                     // Shared uids list several packages; prefer one with a real name.
                     pkgs.firstNotNullOfOrNull { appLabel(it) } ?: pkgs.firstOrNull()?.let(::shortPkg)

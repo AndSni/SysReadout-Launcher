@@ -1,5 +1,6 @@
 package com.asnidev.sysreadout.monitor
 
+import com.asnidev.sysreadout.log.SafeText
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** An IPv4/UDP packet read from the VPN interface. */
@@ -112,11 +113,13 @@ object Dns {
 
     const val TYPE_A = 1
     const val TYPE_AAAA = 28
+    private const val MAX_NAME = 253 // longest DNS name
 
     fun question(msg: ByteArray): Question? = runCatching {
         if (msg.size < 12 || Packets.u16(msg, 4) < 1) return null
         val (name, next) = readName(msg, 12)
-        Question(name, Packets.u16(msg, next))
+        // The name comes from the network: one plain line, as the log shows it.
+        Question(SafeText.line(name, MAX_NAME), Packets.u16(msg, next))
     }.getOrNull()
 
     /**

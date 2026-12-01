@@ -120,8 +120,8 @@ class SettingsStore(private val context: Context) {
         val showBanner = bool("show_banner")
         val banner = str("banner")
         val bannerAlign = str("banner_align")
-        val lockMode = str("lock_mode")
-        val snapshotPrivate = bool("snapshot_private")
+        val lockMode = str(LOCK_MODE)
+        val snapshotPrivate = bool(SNAPSHOT_PRIVATE)
         val oled = bool("oled")
         val logLayout = str("log_layout")
         val feedTop = bool("feed_newest_at_top")
@@ -182,14 +182,16 @@ class SettingsStore(private val context: Context) {
      * doesn't have goes back to its default. Keys this version doesn't know
      * (from a newer backup) are written as they are and simply not read; a known
      * key with a value of another type is skipped (see Backup.restorable).
-     * Settings that never go into backups are kept as they are on this phone.
+     * Settings that never go into backups, and the lock-screen settings
+     * ([KEPT_ON_RESTORE]), are kept as they are on this phone.
      * Returns how many known keys were skipped for a wrong type.
      */
     suspend fun restore(values: Map<String, Any>): Int {
-        val skipped = Backup.skipped(values, knownTypes, NOT_BACKED_UP)
-        val usable = Backup.restorable(values, knownTypes, NOT_BACKED_UP)
+        val local = NOT_BACKED_UP + KEPT_ON_RESTORE
+        val skipped = Backup.skipped(values, knownTypes, local)
+        val usable = Backup.restorable(values, knownTypes, local)
         context.dataStore.edit { p ->
-            val kept = p.asMap().filterKeys { it.name in NOT_BACKED_UP }
+            val kept = p.asMap().filterKeys { it.name in local }
             p.clear()
             @Suppress("UNCHECKED_CAST")
             kept.forEach { (k, v) -> p[k as Preferences.Key<Any>] = v }
@@ -291,12 +293,20 @@ class SettingsStore(private val context: Context) {
 
     companion object {
         const val HIDDEN_CONTACTS = "hidden_contacts"
+        const val LOCK_MODE = "lock_mode"
+        const val SNAPSHOT_PRIVATE = "snapshot_private"
 
         /**
          * Stay on this phone: contact ids are personal and mean nothing on another phone.
          * They live in the "local_only" file; the name is still refused from a backup.
          */
         val NOT_BACKED_UP = setOf(HIDDEN_CONTACTS)
+
+        /**
+         * May be in a backup file, but a restore never changes them: a shared file must not
+         * switch off the private lock-screen snapshot. This phone's value stays (or stays unset).
+         */
+        val KEPT_ON_RESTORE = setOf(SNAPSHOT_PRIVATE, LOCK_MODE)
 
         /** Every key this version reads, by name, with its type name (see Backup.typeOf). */
         val knownTypes: Map<String, String> get() = K.types
