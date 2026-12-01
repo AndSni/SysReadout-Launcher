@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -19,6 +20,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
@@ -168,12 +170,21 @@ class DnsVpnService : VpnService() {
             try {
                 DatagramSocket().use { socket ->
                     protect(socket)
-                    socket.soTimeout = 4_000
-                    socket.send(DatagramPacket(message, message.size, server, 53))
+                    // Connected: the kernel drops datagrams from any other address or port.
+                    socket.connect(InetSocketAddress(server, 53)) // throws here, so the next server is tried
+                    socket.send(DatagramPacket(message, message.size))
                     val buf = ByteArray(65_535) // the largest UDP answer, so none comes back cut off
-                    val packet = DatagramPacket(buf, buf.size)
-                    socket.receive(packet)
-                    return buf.copyOf(packet.length)
+                    val deadline = SystemClock.elapsedRealtime() + RELAY_TIMEOUT_MS
+                    while (true) {
+                        val left = deadline - SystemClock.elapsedRealtime()
+                        if (left <= 0) throw SocketTimeoutException()
+                        socket.soTimeout = left.toInt()
+                        val packet = DatagramPacket(buf, buf.size)
+                        socket.receive(packet)
+                        val reply = buf.copyOf(packet.length)
+                        // A forged reply must also guess the ID and the question; ignore it and wait on.
+                        if (matchesQuery(message, reply)) return reply
+                    }
                 }
             } catch (_: IOException) {
                 // try the next server
@@ -206,6 +217,8 @@ class DnsVpnService : VpnService() {
         private const val TAG = "DnsMonitor"
         private const val ACTION_STOP = "com.asnidev.sysreadout.DNS_STOP"
         private const val MTU = 4096
+        /** How long one resolver gets to answer, wrong replies included. */
+        private const val RELAY_TIMEOUT_MS = 4_000L
         /** The DNS monitor's own tun address (the ip row leaves it out). */
         const val TUN_ADDRESS = "10.111.222.1"
         private const val VPN_ADDRESS = TUN_ADDRESS
@@ -225,4 +238,38 @@ class DnsVpnService : VpnService() {
                 .onFailure { Log.w(TAG, "couldn't stop the DNS monitor", it) }
         }
     }
+}
+
+/**
+ * True when [reply] answers [query]: a response with the same 16-bit ID and the same
+ * question (name, type, class). Names compare without case: some resolvers change it.
+ */
+internal fun matchesQuery(query: ByteArray, reply: ByteArray): Boolean {
+    if (query.size < 12 || reply.size < 12) return false
+    if (query[0] != reply[0] || query[1] != reply[1]) return false // the ID
+    if (reply[2].toInt() and 0x80 == 0) return false // QR: not a response
+    val count = Packets.u16(query, 4)
+    if (count < 1 || Packets.u16(reply, 4) != count) return false
+    // The first question as the query has it: plain labels (no compression), then type and class.
+    var i = 12
+    while (true) {
+        if (i >= query.size) return false
+        val len = query[i].toInt() and 0xFF
+        if (len == 0) break
+        if (len > 63) return false
+        i += len + 1
+    }
+    val end = i + 1 + 4
+    if (end > query.size || end > reply.size) return false
+    for (k in 12 until end) {
+        val a = query[k]
+        val b = reply[k]
+        if (a != b && (k >= end - 4 || lower(a) != lower(b))) return false
+    }
+    return true
+}
+
+private fun lower(b: Byte): Int {
+    val c = b.toInt() and 0xFF
+    return if (c in 'A'.code..'Z'.code) c + 32 else c
 }
