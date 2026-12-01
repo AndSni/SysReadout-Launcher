@@ -163,13 +163,17 @@ fun Drawer(vm: LauncherViewModel) {
             topLabel == null || query.isBlank() -> ""
             else -> Search.completion(topLabel, query) ?: "  → ${styled.text(StyleElement.DRAWER, topLabel)}"
         }
+        // On a prefix completion, show the typed part in the label's own case ("YT Music", not "yt Music").
+        val typedShown = topLabel?.take(query.length)?.takeIf {
+            ghost.isNotEmpty() && Search.completion(topLabel, query) != null && it.length == query.length
+        }.orEmpty()
         val ghostColor = styled.drawer.color.copy(alpha = 0.4f)
         BasicTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
             textStyle = styled.drawer,
-            visualTransformation = remember(ghost, ghostColor) { GhostCompletion(ghost, ghostColor) },
+            visualTransformation = remember(ghost, typedShown, ghostColor) { GhostCompletion(ghost, typedShown, ghostColor) },
             cursorBrush = SolidColor(styled.accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = {
@@ -355,12 +359,14 @@ private fun ShortcutRow(vm: LauncherViewModel, s: ShortcutEntry, styled: Styled,
 /**
  * Shows [ghost] dimmed after the typed text without making it part of it:
  * the cursor and selection stay within what was typed.
+ * [typedShown] is the typed text in the label's own case, or empty to keep it as typed.
  */
-private class GhostCompletion(private val ghost: String, private val color: Color) : VisualTransformation {
+private class GhostCompletion(private val ghost: String, private val typedShown: String, private val color: Color) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         if (ghost.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
         val shown = buildAnnotatedString {
-            append(text)
+            // Same length as the typed text, so the offset mapping below stays valid.
+            append(if (typedShown.length == text.length) typedShown else text.text)
             withStyle(SpanStyle(color = color)) { append(ghost) }
         }
         val typed = text.length
