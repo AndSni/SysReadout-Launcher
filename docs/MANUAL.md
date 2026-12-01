@@ -232,7 +232,7 @@ Server names come from reverse DNS by default (*hostnames (reverse dns)*), which
 
 Settings › log › *dns monitor*. It shows which app looks up which server (`Gmail → imap.gmail.com`), and gives the connections table real host names.
 
-How it works: SysReadout starts a VPN that carries **only DNS**. Android sends apps' lookups to a resolver address inside it; each lookup is noted (app, name, returned addresses) and passed on unchanged to your network's normal DNS server. If the network names no DNS server (offline), the lookup goes unanswered, as it would without the monitor; there is no public fallback resolver. No other traffic goes through it, and nothing is sent anywhere else. This is the only feature that uses the internet permission.
+How it works: SysReadout starts a VPN that carries **only DNS**. Android sends apps' lookups to a resolver address inside it; each lookup is noted (app, name, returned addresses) and passed on unchanged to your network's normal DNS server. If the network names no DNS server (offline), the lookup goes unanswered, as it would without the monitor; there is no public fallback resolver. No other traffic goes through it, and nothing is sent anywhere else. The only other user of the internet permission is the optional reverse DNS lookup of connection addresses (*hostnames*), and only when Shizuku can't start SysReadout's helper; otherwise the helper makes those lookups.
 
 Limits:
 
@@ -299,4 +299,4 @@ The *battery drain per app* table (Shizuku) shows SysReadout's own share too.
 
 ## 11. Privacy
 
-SysReadout collects nothing and sends nothing: no ads, analytics or tracking. Everything it shows is read on the phone and kept in memory while the home screen is visible. The only network use is the optional DNS monitor, which passes your apps' own lookups to your normal DNS server, and optional reverse-DNS lookups of connection addresses (made by Shizuku's helper process). If SysReadout crashes, the crash report stays on the phone (settings › about) until you share or delete it.
+SysReadout collects nothing and sends nothing: no ads, analytics or tracking. Everything it shows is read on the phone and kept in memory while the home screen is visible. The only network use is the optional DNS monitor, which passes your apps' own lookups to your normal DNS server, and optional reverse-DNS lookups of connection addresses (made by Shizuku's helper process, or by SysReadout itself when Shizuku can't start the helper). If SysReadout crashes, the crash report stays on the phone (settings › about) until you share or delete it.
