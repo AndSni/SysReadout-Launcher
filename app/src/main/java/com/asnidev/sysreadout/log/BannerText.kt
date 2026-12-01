@@ -20,13 +20,27 @@ object BannerText {
         "android", "api", "kernel", "build", "uptime", "battery",
     )
 
+    /** All a private lock-screen snapshot fills in: nothing that names or identifies the phone. */
+    val SAFE_VARIABLES = setOf("year", "date", "time", "weekday", "battery")
+
     private val PATTERN = Regex("\\{(\\w+)\\}")
 
-    fun render(template: String, context: Context): List<String> {
+    /** With [safeOnly], variables outside [SAFE_VARIABLES] are left out (empty), not filled in. */
+    fun render(template: String, context: Context, safeOnly: Boolean = false): List<String> =
+        fill(template, safeOnly) { resolve(it, context) }
+
+    /** [render] without Android: [resolve] gives a variable's value, null for an unknown name. */
+    fun fill(template: String, safeOnly: Boolean, resolve: (String) -> String?): List<String> {
         if (template.isBlank()) return emptyList()
         val values = HashMap<String, String?>()
-        fun value(name: String): String? = values.getOrPut(name) { resolve(name, context) }
-        return template.lines().map { line -> PATTERN.replace(line) { m -> value(m.groupValues[1]) ?: m.value } }
+        fun value(name: String): String? = values.getOrPut(name) { resolve(name) }
+        val lines = template.lines().map { line ->
+            PATTERN.replace(line) { m ->
+                val name = m.groupValues[1]
+                if (safeOnly && name !in SAFE_VARIABLES) "" else value(name) ?: m.value
+            }
+        }
+        return if (safeOnly && lines.all { it.isBlank() }) emptyList() else lines
     }
 
     private fun resolve(name: String, context: Context): String? = when (name) {

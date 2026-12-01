@@ -20,7 +20,7 @@ class LockScreenTest {
         "gps", "gnss", "sun", "env", "tower", "cell", "rf", "link", "ssid", "aps", "wifi", "ip", "net", "data", "bt", // place, network
         "media", "audio", "ntf", "apps", "alarm", "today", "month", "steps", // habits
         "mode", "debug", "radio", "os", "kern", "props", // device state an attacker could use
-        "dev", "boot", // identity
+        "dev", "boot", "up", "soc", "gpu", "chg", // identity, device age, exploit targets
     )
 
     /** Same format as ProbeReader.sample: the id padded to the key column, then the value. */

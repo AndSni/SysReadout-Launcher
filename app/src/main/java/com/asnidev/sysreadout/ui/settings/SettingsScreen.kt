@@ -432,7 +432,7 @@ private fun LockScreenSection(vm: LauncherViewModel) {
             Note(
                 "the log, drawn with your theme and crt effects, redrawn each time the screen turns off (at most once a minute). android draws its clock and notifications on top. " +
                     if (prefs.snapshotPrivate) {
-                        "private: only time, uptime, moon, cpu, memory, temperatures, battery, storage, display and compass. every other row, all tables and the stream stay off."
+                        "private: only time, moon, cpu, memory, temperatures, battery, storage, display and compass. every other row, all tables and the stream stay off, and the banner shows only {year}, {date}, {time}, {weekday} and {battery}."
                     } else {
                         "everything the log shows, readable by anyone holding the locked phone: location, network names, notifications, apps and dns included."
                     },

@@ -17,6 +17,7 @@ import com.asnidev.sysreadout.data.LauncherPrefs
 import com.asnidev.sysreadout.data.LogLayout
 import com.asnidev.sysreadout.data.TextSpec
 import com.asnidev.sysreadout.data.Theme
+import com.asnidev.sysreadout.log.BannerText
 import com.asnidev.sysreadout.log.LogFrame
 import com.asnidev.sysreadout.ui.Fonts
 
@@ -38,9 +39,10 @@ object LockScreen {
      * who you're near, what you're doing, how to attack the phone, or who you are.
      */
     val SAFE_ROWS = setOf(
-        "time", "up", "moon", // clock
-        "self", "cpu", "cores", "load", "soc", "gpu", "mem", "vm", "swap", // compute
-        "therm", "temps", "bat", "pwr", "chg", // heat and power
+        // Not up (time since boot), soc/gpu (chip and driver: what an exploit targets), chg (cycle count: device age).
+        "time", "moon", // clock
+        "self", "cpu", "cores", "load", "mem", "vm", "swap", // compute
+        "therm", "temps", "bat", "pwr", // heat and power
         "fs", "sd", "disp", "compass", // storage and hardware
     )
 
@@ -92,7 +94,14 @@ object LockScreen {
      * stream lines), with the static CRT effects: glow, scanlines, vignette, curvature.
      */
     fun render(context: Context, full: LogFrame, theme: Theme, prefs: LauncherPrefs): Bitmap {
-        val frame = if (prefs.snapshotPrivate) privateOnly(full) else full
+        // The banner too: the default one names the phone ({device}), often after its owner.
+        val frame = if (prefs.snapshotPrivate) {
+            privateOnly(full).copy(
+                banner = if (prefs.showBanner) BannerText.render(prefs.banner, context, safeOnly = true) else emptyList(),
+            )
+        } else {
+            full
+        }
         // A private snapshot has no feed items: draw its rows the classic way.
         val layout = if (prefs.snapshotPrivate) LogLayout.CLASSIC else prefs.logLayout
         val mode = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).mode
