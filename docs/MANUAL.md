@@ -28,7 +28,7 @@ The home screen has three layers: the **log** in the background, an optional **c
 |---|---|
 | Swipe up | Open the app drawer |
 | Swipe down | Open the notification shade |
-| Swipe left / right | Open the app you assigned (settings › gestures) |
+| Swipe left / right | What you assign under settings › gestures: an app, the app drawer, notifications, quick settings, lock screen, SysReadout settings, flashlight on/off, camera, phone dialer, alarms or calendar |
 | Double-tap empty space | Lock the screen (needs the lock service, see below) |
 | Long-press empty space | Open settings |
 | Tap the clock / date | Open your alarms / calendar |
@@ -41,10 +41,26 @@ The home screen has three layers: the **log** in the background, an optional **c
 
 Swipe up. The keyboard opens straight into search (you can turn that off).
 
-- Search ignores accents and matches, in this order: names that **start** with what you typed, names whose **initials** match (`gm` finds *Google Maps*), then names that **contain** it.
-- When only one app matches, it opens by itself (*launch single match*, can be turned off). The keyboard's Go key opens the first result.
+- Search ignores accents, case and spacing (`whats app` finds *WhatsApp*). Matches are listed best first:
+  1. the exact name, then names that **start** with what you typed;
+  2. a **word** that starts with it (`maps` finds *Google Maps*);
+  3. **initials**, including joined-up words (`gm` finds *Google Maps*, `wa` *WhatsApp*, `yt` *YouTube*);
+  4. **several words**, each starting a word in order (`goo st` finds *Google Play Store*);
+  5. a contact's **phone number** containing the digits you typed (3 or more);
+  6. names that **contain** it anywhere.
+
+  Contacts' **nicknames** count like their names: `bob` finds *Robert Smith*, shown as `Robert Smith · Bobby` so you can see why.
+
+  Within each step, what you open most comes first (*sort by history*), then shorter names. If nothing matches that way, SysReadout guesses: letters in order (`ytb` → *YouTube*) or a small typo (`instagrem` → *Instagram*). Guesses never open by themselves.
+- **Sort by history** (settings › drawer, on by default): matches stay grouped by how well they match (start, initials, anywhere), and within each group the apps and shortcuts you open most, and lately, come first, so the Go key usually opens the one you want. Each launch counts 1 and fades by half every week. Only apps and shortcuts are recorded, never contacts, on the phone only (and in your backups). *Clear history* forgets it; switching the option off also stops recording.
+- Before you type, the drawer lists your most used apps and shortcuts under `# frequent` (with *sort by history* on), then everything under `# all`.
+- As you type, the rest of the top result's name appears dimmed after your text (`ins`*tagram*), or `→ name` when it matched by initials or partway through the name. That's what the Go key opens.
+- When there is only one match (an app, a shortcut or a contact), it opens by itself (*launch single match*, can be turned off). The keyboard's Go key opens the first result.
 - Long-press an app to pin it, rename it, hide it, open its app info or uninstall it.
 - Apps from a work profile are marked `[w]`.
+- **Shortcuts**: use *add to home screen* in another app (for example a web page in Chrome) and the shortcut appears in the drawer under `# shortcuts`, searchable like apps; long-press it to remove it. Android only gives shortcuts to the default home app, so this needs SysReadout set as home, and shortcuts you added while another launcher was default stay with that launcher: add them again. *App shortcuts in search* (settings › drawer, off by default) also lists apps' own shortcuts, such as *new incognito tab*, while you type.
+- **Google search fallback** (settings › drawer, off by default): when no app or contact matches, the drawer shows *search google for "…"*. Tap it or press Go to open the search in your browser. What you typed goes to Google only when you do that; SysReadout itself makes no network request.
+- **Contacts** (settings › drawer › *search contacts*, off by default): matching contacts are listed under `# contacts`, below the apps, with the same matching rules. Tapping one does what *tapping a contact* (just under the switch) says: *opens it* in your contacts app (the default), *calls* (opens the dialer with the number filled in; SysReadout places no calls) or *texts* (opens your messaging app). A contact without a phone number always opens. Long-press for the other actions: *open contact*, *call*, *text*, or *hide from search*. Hidden contacts are listed under settings › drawer, each with *unhide*; SysReadout remembers them only by Android's internal contact id (no name or number), and they aren't in backups. Switching it on asks for the contacts permission. Contacts are read into memory while the option is on and are never saved or sent anywhere. With it on, *launch single match* opens whatever is the only match: an app, a shortcut, or a contact (doing the *tapping a contact* action; *calls* only opens the dialer, it never places the call); the Go key opens the first app, or does the tap action on the first contact if no app matches.
 
 Hidden apps are listed under settings › hidden apps, where you can bring them back.
 
@@ -58,6 +74,7 @@ Long-press an empty part of the home screen. The header (`sysreadout --config �
 - **home**: clock, date, log background on/off, entry style, horizontal alignment, vertical position.
 - **lock screen**: [section 8](#8-lock-screen).
 - **drawer**, **gestures**, **hidden apps**, **about & licenses**.
+- **backup**: *save backup* writes every setting (home, drawer, log, look, presets, monitor), the launch history and your imported fonts to a `.json` file wherever you choose; *restore backup* reads one back and replaces your current settings after asking. Contacts, log data and wallpaper images aren't in it. Pinned apps that aren't installed on the phone you restore to simply don't show.
 
 **Entry styles** keep menu text readable over the log: *frosted* (blurred glass), *highlight* (a solid box), *inverted* (reverse video) or *bare*.
 
@@ -132,7 +149,7 @@ Rows that stay in place and update every few seconds. Under log › *pinned rows
 | `net` | connection type and live throughput | — | yes |
 | `wifi` | Wi-Fi signal, link speed, band | — | yes |
 | `cell` | mobile operator, network type, signal | — |  |
-| `ip` | IP address and gateway | — | yes |
+| `ip` | IP address and gateway on the local network (Wi-Fi, mobile or Ethernet); with a VPN on, also the VPN's address (`vpn …`) | — | yes |
 | `radio` | airplane mode, bluetooth, NFC, location on/off | — |  |
 | `rf` | mobile signal quality: RSRP, RSRQ, SINR (LTE/5G) or RSSI | — |  |
 | `link` | network type incl. 5G NSA/SA and LTE-CA, carrier bandwidths | phone |  |
@@ -222,6 +239,7 @@ Limits:
 - Android allows one VPN at a time, so it can't run together with another VPN app.
 - If Private DNS is set to a specific provider (Settings › Network › Private DNS), Android sends lookups there directly and the monitor sees nothing. *Automatic* or *off* works.
 - Apps with their own encrypted DNS (some browsers) bypass it.
+- It relays DNS over UDP only. An answer too big for one UDP packet comes back marked *truncated*, and the follow-up lookup over TCP is refused at once, so that one name fails quickly instead of hanging. This is rare (very large records only).
 
 ### Notification access
 
@@ -231,11 +249,15 @@ Needed for the `ntf` and `media` rows, the notification stream and the *notifica
 
 Settings › appearance.
 
-- **Presets**: *sysreadout* (default), *green p1* (green phosphor terminal), *amber p3* (DOS amber), *paper p4* (white phosphor), *minimal*, *arcade*, *lime*. Tap to apply. *Save current as preset…* keeps your own; long-press one of yours to delete it.
+- **Presets**: *sysreadout* (default), *green p1* (green phosphor terminal), *amber p3* (DOS amber), *paper p4* (white phosphor), *minimal*, *arcade*, *lime*, *synthwave* (neon pink and cyan), *ice p7* (blue-white radar phosphor), *red alert* (all red, easy on night vision), *teletype* (warm ink on old paper) and *bubblegum* (pastel pixels). Tap to apply. *Save current as preset…* keeps your own; long-press one of yours to delete it.
 - **Colours**: background, accent (prompt, cursor), backing (the tint behind menu entries).
 - **Text**: clock, date, menu entries, drawer, log and banner each have their own font, size, bold, letter spacing, case (as-is / lower / UPPER) and colour, with a live preview.
 - **Fonts**: 11 bundled (system mono/sans, JetBrains Mono, IBM Plex Mono, Space Mono, Share Tech Mono, VT323, Px437 IBM VGA, Major Mono Display, Press Start 2P, Silkscreen) plus *import .ttf / .otf* for your own. Long-press an imported font to delete it.
 - **Menu entries › prefix**: text in front of every entry, such as `> `, `$ `, `C:\> ` or a number (`[1]`).
+
+### OLED black
+
+Appearance › *oled black* draws the background pure black whatever theme or preset you pick, so an OLED screen leaves those pixels switched off; settings and dialogs turn black too. Text, accent and backing colours stay as the theme sets them, the lock-screen snapshot follows, and switching it off brings the theme's own background back. For the most saving, leave glow and grain off too: they light pixels around the text.
 
 ### CRT effects
 
@@ -247,7 +269,7 @@ Settings › *lock screen*:
 
 - **leave alone** (default): SysReadout doesn't touch your lock-screen wallpaper.
 - **your image**: pick a picture for the lock screen only.
-- **log snapshot**: each time the screen turns off (at most once a minute), SysReadout draws the log, with your theme and CRT effects, as the lock-screen wallpaper. *Update now* redraws it immediately.
+- **log snapshot**: each time the screen turns off (at most once a minute), SysReadout draws the log, with your theme and CRT effects, as the lock-screen wallpaper. *Update now* redraws it immediately. *Private snapshot* (on by default) leaves out everything that says where you are or what you do: location, sunrise, network and Bluetooth names, IP, cell tower, media, notifications, the app, connection and DNS tables and the stream. Anyone holding the locked phone can read the lock screen, so switch it off only if that's fine with you.
 
 Android's own clock and notifications are drawn on top. Only the lock screen is changed; the home screen is always SysReadout's own drawing.
 

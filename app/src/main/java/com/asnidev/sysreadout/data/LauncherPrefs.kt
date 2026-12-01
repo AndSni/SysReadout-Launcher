@@ -33,6 +33,9 @@ enum class LogLayout { CLASSIC, FEED }
 /** What SysReadout does with the lock-screen wallpaper. OFF leaves it alone. */
 enum class LockMode { OFF, IMAGE, SNAPSHOT }
 
+/** What tapping a contact in the drawer does. Without a phone number, CALL and TEXT open the contact. */
+enum class ContactAction { OPEN, CALL, TEXT }
+
 data class LauncherPrefs(
     val pinned: List<AppKey> = emptyList(),
     val hidden: Set<AppKey> = emptySet(),
@@ -43,11 +46,26 @@ data class LauncherPrefs(
     val entryStyle: EntryStyle = EntryStyle.FROSTED,
     val hAlign: HAlign = HAlign.START,
     val vAlign: VAlign = VAlign.CENTER,
-    val swipeLeft: AppKey? = null,
-    val swipeRight: AppKey? = null,
+    val swipeLeft: Gesture = Gesture.NONE,
+    val swipeRight: Gesture = Gesture.NONE,
     val doubleTapLock: Boolean = false,
     val autoKeyboard: Boolean = true,
     val autoLaunch: Boolean = true,
+    /** Drawer search also lists contacts (needs the contacts permission; off until switched on). */
+    val searchContacts: Boolean = false,
+    val contactAction: ContactAction = ContactAction.OPEN,
+    /**
+     * Contacts left out of drawer search, by Android's lookup key: an opaque id,
+     * no name or number. Not in backups, neither ours nor Android's (the keys mean
+     * nothing on another phone): SettingsStore keeps them in a file of their own.
+     */
+    val hiddenContacts: Set<String> = emptySet(),
+    /** A search with no app or contact match offers to search Google for it (off until switched on). */
+    val webSearch: Boolean = false,
+    /** Drawer search also lists apps' own shortcuts ("new incognito tab"), not only pinned ones. */
+    val appShortcuts: Boolean = false,
+    /** Among equally good matches, the apps and shortcuts opened most (and lately) come first. */
+    val sortByHistory: Boolean = true,
     /** Pinned log rows, in display order (ids from ProbeCatalog). */
     val logRows: List<String> = ProbeCatalog.defaultIds,
     val logIntervalSec: Int = 2,
@@ -58,6 +76,10 @@ data class LauncherPrefs(
     val banner: String = DEFAULT_BANNER,
     val bannerAlign: HAlign = HAlign.CENTER,
     val lockMode: LockMode = LockMode.OFF,
+    /** The lock-screen snapshot leaves out location, network names, notifications, tables and stream. */
+    val snapshotPrivate: Boolean = true,
+    /** Pure black background over any theme, so an OLED screen leaves those pixels off. */
+    val oled: Boolean = false,
     val logLayout: LogLayout = LogLayout.CLASSIC,
     /** Feed layout: new rows enter at the top (true) or at the bottom. */
     val feedNewestAtTop: Boolean = true,

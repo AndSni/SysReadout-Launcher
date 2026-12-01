@@ -20,7 +20,7 @@ internal fun directScript(command: String): String = "exec 2>&1\n$command"
 class DirectShell : IShellService.Stub() {
 
     // SysReadout calls this object directly, never through a transaction. Should it ever be
-    // passed to another process by mistake, refuse: it runs any command with Shizuku's rights.
+    // passed to another process by mistake, refuse: it runs commands with Shizuku's rights.
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean =
         if (Binder.getCallingUid() != android.os.Process.myUid()) false else super.onTransact(code, data, reply, flags)
 
@@ -28,10 +28,16 @@ class DirectShell : IShellService.Stub() {
 
     override fun protocol(): Int = ShellProtocol.VERSION
 
+    // The same allow-list as ShellService: these processes also run with shell rights.
     override fun exec(command: String, timeoutMs: Long): String? =
-        ShellExec.run(command, timeoutMs) { RemoteProcess.start("sh", "-c", directScript(it)) }
+        if (!ShellPolicy.allowsCommand(command)) {
+            null
+        } else {
+            ShellExec.run(command, timeoutMs) { RemoteProcess.start("sh", "-c", directScript(it)) }
+        }
 
     override fun readFile(path: String): String? {
+        if (!ShellPolicy.allowsPath(path)) return null
         val process = runCatching { RemoteProcess.start("cat", "--", path) }.getOrNull() ?: return null
         val output = readers.submit<String> {
             process.inputStream.bufferedReader().use { ShellExec.readCapped(it, ShellExec.MAX_OUTPUT) }

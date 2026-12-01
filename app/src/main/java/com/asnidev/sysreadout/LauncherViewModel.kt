@@ -17,11 +17,21 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.asnidev.sysreadout.apps.AppEntry
 import com.asnidev.sysreadout.apps.AppRepository
+import com.asnidev.sysreadout.apps.ContactEntry
+import com.asnidev.sysreadout.apps.ContactRepository
+import com.asnidev.sysreadout.apps.ShortcutEntry
+import com.asnidev.sysreadout.apps.ShortcutRepository
 import com.asnidev.sysreadout.data.AppKey
+import com.asnidev.sysreadout.data.Backup
+import com.asnidev.sysreadout.data.ContactAction
 import com.asnidev.sysreadout.data.EntryStyle
+import com.asnidev.sysreadout.data.Gesture
+import com.asnidev.sysreadout.data.GestureKind
 import com.asnidev.sysreadout.data.HAlign
 import com.asnidev.sysreadout.data.VAlign
 import com.asnidev.sysreadout.data.LauncherPrefs
+import com.asnidev.sysreadout.data.LaunchHistory
+import com.asnidev.sysreadout.data.Usage
 import com.asnidev.sysreadout.data.LockMode
 import com.asnidev.sysreadout.data.LogLayout
 import com.asnidev.sysreadout.data.MonitorPrefs
@@ -38,6 +48,8 @@ import com.asnidev.sysreadout.monitor.SetupItem
 import com.asnidev.sysreadout.monitor.ShizukuBridge
 import com.asnidev.sysreadout.monitor.ShizukuSetup
 import com.asnidev.sysreadout.system.CrashGuard
+import com.asnidev.sysreadout.system.Torch
+import com.asnidev.sysreadout.system.SystemActions
 import com.asnidev.sysreadout.system.LockScreen
 import com.asnidev.sysreadout.system.LockService
 import com.asnidev.sysreadout.ui.Fonts
@@ -55,6 +67,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -117,9 +130,29 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         store.theme.stateIn(scope, SharingStarted.Eagerly, Presets.default.theme)
     val userPresets: StateFlow<List<Preset>> =
         store.presets.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** Launch history for drawer ordering (see LaunchHistory). */
+    val history: StateFlow<Map<String, Usage>> =
+        store.history.stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    private fun recordLaunch(key: String) {
+        if (!prefs.value.sortByHistory) return // switched off: nothing is recorded either
+        val now = System.currentTimeMillis()
+        scope.launch { store.updateHistory { LaunchHistory.bump(it, key, now) } }
+    }
+
+    fun clearHistory() {
+        scope.launch { store.updateHistory { emptyMap() } }
+    }
+
     val monitor: StateFlow<MonitorPrefs> =
         combine(store.monitor, homePreview) { m, preview -> preview.applyTo(m) }
             .stateIn(scope, SharingStarted.Eagerly, MonitorPrefs())
+
+    /** Pinned (and optionally apps' own) shortcuts; empty unless SysReadout is the home app. */
+    val shortcuts = ShortcutRepository(app, scope)
+
+    /** Contacts for drawer search; empty unless "search contacts" is on and allowed. */
+    val contacts = ContactRepository(app, scope)
 
     /** Completed once the saved settings have reached [prefs] and [monitor] (they start as defaults). */
     private val settingsLoaded = CompletableDeferred<Unit>()
@@ -138,6 +171,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The theme as drawn: the one being previewed or saved, in OLED black when that's on. */
+    private fun shownTheme(): Theme = (previewTheme ?: theme.value).oled(prefs.value.oled)
+
     /** Redraws the lock-screen snapshot; at most once a minute unless [force]d. */
     fun updateLockSnapshot(force: Boolean = true) {
         if (safeMode.value) return
@@ -145,7 +181,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!force && now - snapshotAt < 60_000L) return
         snapshotAt = now
         scope.launch(Dispatchers.Default) {
-            LockScreen.setSnapshot(getApplication(), engine.freshFrame(), previewTheme ?: theme.value, prefs.value)
+            LockScreen.setSnapshot(getApplication(), engine.freshFrame(), shownTheme(), prefs.value) {
+                prefs.value.lockMode == LockMode.SNAPSHOT && !safeMode.value
+            }
+        }
+    }
+
+    /** Switches private snapshots on or off and redraws once the setting has been saved. */
+    fun setSnapshotPrivate(on: Boolean) {
+        scope.launch {
+            store.update { it.copy(snapshotPrivate = on) }
+            withTimeoutOrNull(2_000) { prefs.first { it.snapshotPrivate == on } }
+            if (prefs.value.lockMode == LockMode.SNAPSHOT) updateLockSnapshot()
         }
     }
 
@@ -153,7 +200,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun snapshotToFile() {
         scope.launch(Dispatchers.Default) {
             val app = getApplication<Application>()
-            val bitmap = LockScreen.render(app, engine.freshFrame(), previewTheme ?: theme.value, prefs.value)
+            val bitmap = LockScreen.render(app, engine.freshFrame(), shownTheme(), prefs.value)
             File(app.cacheDir, "snapshot.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
@@ -182,7 +229,63 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 .collect { shizuku.setEnabled(it) }
         }
         restoreDnsMonitor()
+        scope.launch {
+            prefs.map { it.searchContacts }.distinctUntilChanged().collect { contacts.setEnabled(it) }
+        }
+        scope.launch {
+            prefs.map { it.appShortcuts }.distinctUntilChanged().collect { shortcuts.setIncludeAppShortcuts(it) }
+        }
     }
+
+    /** Writes every setting and imported font to [uri] (a file the user picked). */
+    suspend fun saveBackup(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        runCatching {
+            val backup = Backup(store.snapshot(), Fonts.exportImported(app), BuildConfig.VERSION_NAME)
+            app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(backup.toJson().toByteArray(Charsets.UTF_8)) } != null
+        }.onFailure { Log.w(TAG, "backup failed", it) }.getOrDefault(false)
+    }
+
+    /**
+     * Reads a backup from [uri] and replaces the current settings and fonts with it.
+     * Returns null on success, or what went wrong, for the user.
+     */
+    suspend fun restoreBackup(uri: Uri): String? = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        // Under the size limit a file can still be too big for a small heap once read and parsed.
+        val text = try {
+            app.contentResolver.openInputStream(uri)?.use { input ->
+                // A real backup is a few kB plus fonts; refuse anything absurd before reading it all.
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > MAX_BACKUP_BYTES) return@use null
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
+        } catch (e: OutOfMemoryError) {
+            return@withContext "that file is too big"
+        } catch (e: Exception) {
+            null
+        } ?: return@withContext "couldn't read that file"
+        val backup = try {
+            Backup.fromJson(text)
+        } catch (e: Backup.InvalidBackup) {
+            return@withContext e.message
+        } catch (e: OutOfMemoryError) {
+            return@withContext "that file is too big"
+        }
+        val badFonts = backup.fonts.count { (name, bytes) -> !Fonts.restore(app, name, bytes) }
+        store.restore(backup.settings)
+        withContext(Dispatchers.Main) { fontsVersion++ }
+        if (badFonts > 0) "restored, but $badFonts font(s) couldn't be used" else null
+    }
+
+    /** Re-reads contacts if search is on: the permission may have been granted or revoked meanwhile. */
+    fun refreshContacts() = contacts.setEnabled(prefs.value.searchContacts)
 
     /** Brings the DNS monitor back after the launcher restarts, if the user left it on. */
     private fun restoreDnsMonitor() {
@@ -247,6 +350,52 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun launch(key: AppKey): Boolean {
         val ok = repo.launch(key)
+        if (ok) recordLaunch(LaunchHistory.appKey(key))
+        if (ok) screen = Screen.HOME
+        return ok
+    }
+
+    /** Does a swipe's action; returns what to tell the user if it couldn't. */
+    fun perform(gesture: Gesture): String? {
+        val app = getApplication<Application>()
+        return when (gesture.kind) {
+            GestureKind.NONE -> null
+            GestureKind.APP -> gesture.app?.let { if (launch(it)) null else "can't open that app" }
+            GestureKind.DRAWER -> { screen = Screen.DRAWER; null }
+            GestureKind.NOTIFICATIONS -> { SystemActions.expandNotifications(app); null }
+            GestureKind.QUICK_SETTINGS -> { SystemActions.expandQuickSettings(app); null }
+            GestureKind.LAUNCHER_SETTINGS -> { screen = Screen.SETTINGS; null }
+            GestureKind.LOCK -> if (LockService.lock()) null else {
+                SystemActions.openAccessibilitySettings(app)
+                "enable the lock service in accessibility settings"
+            }
+            GestureKind.FLASHLIGHT -> if (Torch.toggle(app)) null else "no flashlight to switch"
+            GestureKind.CAMERA -> if (SystemActions.openCamera(app)) null else "no camera app"
+            GestureKind.DIALER -> if (SystemActions.openDialer(app)) null else "no phone app"
+            GestureKind.ALARMS -> if (SystemActions.openAlarms(app)) null else "no clock app"
+            GestureKind.CALENDAR -> if (SystemActions.openCalendar(app)) null else "no calendar app"
+        }
+    }
+
+    fun launchShortcut(s: ShortcutEntry): Boolean {
+        val ok = shortcuts.launch(s)
+        if (ok) recordLaunch(LaunchHistory.shortcutKey(s.key))
+        if (ok) screen = Screen.HOME
+        return ok
+    }
+
+    fun hideContact(contact: ContactEntry) = update { it.copy(hiddenContacts = it.hiddenContacts + contact.lookupKey) }
+
+    fun unhideContact(lookupKey: String) = update { it.copy(hiddenContacts = it.hiddenContacts - lookupKey) }
+
+    /** Does the tap action chosen in settings; a contact without a number is opened instead. */
+    fun openContact(contact: ContactEntry, action: ContactAction = prefs.value.contactAction): Boolean {
+        val ok = when {
+            contact.number == null -> contacts.open(contact)
+            action == ContactAction.CALL -> contacts.dial(contact)
+            action == ContactAction.TEXT -> contacts.message(contact)
+            else -> contacts.open(contact)
+        }
         if (ok) screen = Screen.HOME
         return ok
     }
@@ -338,10 +487,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         runCatching { getApplication<Application>().unregisterReceiver(screenOff) }
         repo.close()
+        contacts.close()
+        shortcuts.close()
         shizuku.close()
     }
 
     private companion object {
         const val TAG = "SysReadout"
+        const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
     }
 }

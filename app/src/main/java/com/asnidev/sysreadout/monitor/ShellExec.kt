@@ -13,7 +13,41 @@ import java.util.concurrent.TimeUnit
 
 /** Bumped whenever [IShellService]'s behaviour changes, so an older running helper gets replaced. */
 object ShellProtocol {
-    const val VERSION = 2
+    const val VERSION = 4 // 3: commands and paths are allow-listed (ShellPolicy); 4: exact /proc files
+}
+
+/**
+ * The only commands and files the Shizuku helper will touch. It runs as the
+ * shell user, so it refuses anything else even though only SysReadout can
+ * reach it: no setting, backup or intent extra can ever become a shell command.
+ * Both ShellService and DirectShell check it before they run anything.
+ * Keep in step with the callers in LogEngine and ShizukuSetup (see ShellPolicyTest).
+ */
+object ShellPolicy {
+    private const val PKG = "[A-Za-z0-9_.]+"
+    // No '$': the component is not quoted, so the shell would expand it.
+    private const val COMPONENT = "$PKG/[A-Za-z0-9_.]+"
+
+    private val commands = listOf(
+        "top -b -n 1 -q -o PID,UID,%CPU,RES,NAME",
+        "dumpsys (power|thermalservice|batterystats --usage)",
+        "logcat -d -v epoch -t 12 '\\*:[WE]'",
+        "logcat -d -v epoch -T [0-9]+\\.[0-9]{3} '\\*:[WE]' \\| tail -n 60",
+        "appops set --user [0-9]+ $PKG GET_USAGE_STATS allow",
+        "cmd notification allow_listener $COMPONENT [0-9]+",
+        "settings --user [0-9]+ get secure enabled_accessibility_services",
+        "settings --user [0-9]+ put secure enabled_accessibility_services '[A-Za-z0-9_.$/:-]*'" +
+            " && settings --user [0-9]+ put secure accessibility_enabled 1",
+    ).map { Regex(it) }
+
+    /** The exact files LogEngine reads: /proc/self/root, /proc/<pid>/environ and the like stay out. */
+    private val paths = setOf(
+        "/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/loadavg", "/proc/stat",
+    )
+
+    fun allowsCommand(command: String): Boolean = commands.any { it.matches(command) }
+
+    fun allowsPath(p: String): Boolean = p in paths
 }
 
 /**

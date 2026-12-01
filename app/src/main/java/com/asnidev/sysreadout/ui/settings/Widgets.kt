@@ -16,11 +16,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asnidev.sysreadout.data.Theme
@@ -46,6 +51,7 @@ fun Section(title: String) =
 fun Note(text: String) =
     Text(text, style = Type.small, color = Palette.dim, modifier = Modifier.padding(bottom = 6.dp))
 
+/** One merged button node (label + value), so TalkBack and uiautomator see the label too. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingRow(
@@ -55,7 +61,11 @@ fun SettingRow(
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = Type.row, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -63,9 +73,17 @@ fun SettingRow(
     }
 }
 
+/** A switch node with the label and its on/off state; the "[x]" glyph is only for the eye. */
 @Composable
-fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) =
-    SettingRow(label, if (value) "[x]" else "[ ]") { onChange(!value) }
+fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = value, role = Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = Type.row, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (value) "[x]" else "[ ]", style = Type.row, color = Palette.log, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
 
 /** Tapping cycles through [options]. */
 @Composable
@@ -78,18 +96,27 @@ fun Link(label: String, value: String = "›", onClick: () -> Unit) = SettingRow
 /** label ....... value  [−] [+] */
 @Composable
 fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Label and value read as one node; each button says what it changes.
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(label, style = Type.row, modifier = Modifier.weight(1f))
         Text(value, style = Type.row, color = Palette.log)
-        Text(" [−] ", style = Type.row, modifier = Modifier.clickable(onClick = onMinus).padding(vertical = 6.dp))
-        Text("[+]", style = Type.row, modifier = Modifier.clickable(onClick = onPlus).padding(vertical = 6.dp))
+        Text(" [−] ", style = Type.row, modifier = stepButton("less $label", onMinus))
+        Text("[+]", style = Type.row, modifier = stepButton("more $label", onPlus))
     }
 }
+
+private fun stepButton(description: String, onClick: () -> Unit) = Modifier
+    .clickable(role = Role.Button, onClick = onClick)
+    .semantics { contentDescription = description }
+    .padding(vertical = 6.dp)
 
 @Composable
 fun ColorRow(label: String, color: Long, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
