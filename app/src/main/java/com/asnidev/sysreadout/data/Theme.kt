@@ -45,7 +45,9 @@ data class Crt(
         fun fromJson(o: JSONObject?): Crt {
             val d = Crt()
             if (o == null) return d
-            fun f(key: String, def: Float) = o.optDouble(key, def.toDouble()).toFloat().coerceIn(0f, 1f)
+            // coerceIn lets NaN through: a non-number from a file falls back instead.
+            fun f(key: String, def: Float) =
+                o.optDouble(key, def.toDouble()).takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 1f) ?: def
             return Crt(
                 glow = f("glow", d.glow), scanlines = f("scanlines", d.scanlines), curvature = f("curvature", d.curvature),
                 vignette = f("vignette", d.vignette), fringe = f("fringe", d.fringe), flicker = f("flicker", d.flicker),
@@ -158,11 +160,23 @@ data class Theme(
             .put("case", case.name)
             .put("color", hex(color))
 
+        /** The limits of the size and spacing steppers in the settings. */
+        const val MIN_SIZE = 6f
+        const val MAX_SIZE = 160f
+        const val MIN_SPACING = -0.10f
+        const val MAX_SPACING = 0.50f
+
+        /** A number from [o], limited to [min]..[max]; [fallback] when it is missing or not finite. */
+        private fun limited(o: JSONObject, key: String, fallback: Float, min: Float, max: Float): Float {
+            val v = o.optDouble(key, fallback.toDouble())
+            return if (v.isFinite()) v.coerceIn(min.toDouble(), max.toDouble()).toFloat() else fallback
+        }
+
         private fun specFromJson(o: JSONObject, f: TextSpec) = TextSpec(
             font = o.optString("font", f.font),
-            size = o.optDouble("size", f.size.toDouble()).toFloat(),
+            size = limited(o, "size", f.size, MIN_SIZE, MAX_SIZE),
             bold = o.optBoolean("bold", f.bold),
-            spacing = o.optDouble("spacing", f.spacing.toDouble()).toFloat(),
+            spacing = limited(o, "spacing", f.spacing, MIN_SPACING, MAX_SPACING),
             case = runCatching { TextCase.valueOf(o.optString("case")) }.getOrDefault(f.case),
             color = color(o.optString("color"), f.color),
         )

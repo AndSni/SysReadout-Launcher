@@ -130,7 +130,7 @@ class ProbeReader(private val context: Context) {
         meminfo = readMeminfo()
         updateRates()
         return ids.mapNotNull { id ->
-            runCatching { read(id) }.getOrNull()?.let { id.padEnd(KEY_WIDTH) + it }
+            runCatching { read(id) }.getOrNull()?.let { key(id) + it }
         }
     }
 
@@ -748,6 +748,9 @@ class ProbeReader(private val context: Context) {
 
     companion object {
         const val KEY_WIDTH = 6
+
+        /** The id padded to [KEY_WIDTH], with at least one space after it. */
+        fun key(id: String) = id.padEnd(maxOf(KEY_WIDTH, id.length + 1))
 
         private val THERMAL = listOf("none", "light", "moderate", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")
 

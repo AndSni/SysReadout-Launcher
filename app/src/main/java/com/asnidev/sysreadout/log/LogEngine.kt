@@ -224,7 +224,7 @@ class LogEngine(
             ShizukuState.CONNECTING -> "connecting…"
             ShizukuState.FAILING -> "helper keeps failing · retrying by itself"
         }
-        return "shizk".padEnd(ProbeReader.KEY_WIDTH) + text
+        return ProbeReader.key("shizk") + text
     }
 
     /** Stream lines when Shizuku connects or goes away. */
@@ -727,7 +727,7 @@ class LogEngine(
     // --- output ---
 
     private fun emit(key: String, text: String, time: Long = System.currentTimeMillis()) {
-        val line = StreamLine(time, key.padEnd(ProbeReader.KEY_WIDTH) + text, ++eventSeq)
+        val line = StreamLine(time, ProbeReader.key(key) + text, ++eventSeq)
         // Late events (usage, DNS, logcat) arrive with their original time: keep the stream in time order.
         var i = stream.size
         while (i > 0 && stream[i - 1].time > time) i--
@@ -753,7 +753,7 @@ class LogEngine(
         feed.update(live, stream, feedTopOverride ?: prefs.value.feedNewestAtTop, feedCapacity, prefs.value.showStream)
     }
 
-    private fun item(key: String, tag: String, text: String) = FeedItem(key, tag.padEnd(ProbeReader.KEY_WIDTH) + text)
+    private fun item(key: String, tag: String, text: String) = FeedItem(key, ProbeReader.key(tag) + text)
 
     private fun duration(ms: Long): String {
         val m = ms / 60_000

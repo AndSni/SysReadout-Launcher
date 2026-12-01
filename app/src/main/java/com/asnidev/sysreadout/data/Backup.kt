@@ -84,6 +84,13 @@ data class Backup(
                 name !in local && type != null && (known[name] ?: type) == type
             }
 
+        /**
+         * How many settings [restorable] leaves out for a wrong type. Keys in [local]
+         * are not counted: they are left out on purpose, not because they are broken.
+         */
+        fun skipped(settings: Map<String, Any>, known: Map<String, String>, local: Set<String>): Int =
+            settings.count { (name, _) -> name !in local } - restorable(settings, known, local).size
+
         fun fromJson(text: String, decode: (String) -> ByteArray = ::unbase64): Backup {
             val root = try {
                 JSONObject(text)

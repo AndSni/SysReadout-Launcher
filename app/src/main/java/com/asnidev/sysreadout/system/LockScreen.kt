@@ -17,6 +17,7 @@ import com.asnidev.sysreadout.data.LauncherPrefs
 import com.asnidev.sysreadout.data.LogLayout
 import com.asnidev.sysreadout.data.TextSpec
 import com.asnidev.sysreadout.data.Theme
+import com.asnidev.sysreadout.log.BannerText
 import com.asnidev.sysreadout.log.LogFrame
 import com.asnidev.sysreadout.ui.Fonts
 
@@ -32,18 +33,22 @@ object LockScreen {
     private val writing = Any()
 
     /**
-     * Log rows that say where you are, who you're near or what you're doing:
-     * left off a private snapshot, since anyone holding the locked phone sees it.
+     * The only log rows a private snapshot shows, since anyone holding the locked
+     * phone sees it. An allow-list, not a block list: a row added later stays off
+     * the lock screen until someone checks that it says nothing about where you are,
+     * who you're near, what you're doing, how to attack the phone, or who you are.
      */
-    val PRIVATE_ROWS = setOf(
-        "gps", "gnss", "ssid", "aps", "ip", "tower", "cell", "bt", "sun", "env", // place
-        "link", // operator and roaming
-        "media", "audio", "mode", "ntf", "apps", "alarm", "today", "steps", "month", "debug", // habits and device state
+    val SAFE_ROWS = setOf(
+        // Not up (time since boot), soc/gpu (chip and driver: what an exploit targets), chg (cycle count: device age).
+        "time", "moon", // clock
+        "self", "cpu", "cores", "load", "mem", "vm", "swap", // compute
+        "therm", "temps", "bat", "pwr", // heat and power
+        "fs", "sd", "disp", "compass", // storage and hardware
     )
 
-    /** The frame without private rows, tables (apps, connections, DNS, notifications) or stream. */
+    /** The frame with only safe rows: no tables (apps, connections, DNS, notifications), stream or feed. */
     fun privateOnly(frame: LogFrame): LogFrame {
-        val pinned = frame.pinned.filter { it.substringBefore(' ').trim() !in PRIVATE_ROWS }
+        val pinned = frame.pinned.filter { it.substringBefore(' ').trim() in SAFE_ROWS }
         return frame.copy(pinned = pinned, tables = emptyList(), stream = emptyList(), feed = emptyList())
     }
 
@@ -89,7 +94,14 @@ object LockScreen {
      * stream lines), with the static CRT effects: glow, scanlines, vignette, curvature.
      */
     fun render(context: Context, full: LogFrame, theme: Theme, prefs: LauncherPrefs): Bitmap {
-        val frame = if (prefs.snapshotPrivate) privateOnly(full) else full
+        // The banner too: the default one names the phone ({device}), often after its owner.
+        val frame = if (prefs.snapshotPrivate) {
+            privateOnly(full).copy(
+                banner = if (prefs.showBanner) BannerText.render(prefs.banner, context, safeOnly = true) else emptyList(),
+            )
+        } else {
+            full
+        }
         // A private snapshot has no feed items: draw its rows the classic way.
         val layout = if (prefs.snapshotPrivate) LogLayout.CLASSIC else prefs.logLayout
         val mode = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).mode

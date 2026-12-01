@@ -79,15 +79,15 @@ fun ElementPage(vm: LauncherViewModel, element: StyleElement) {
     Section(element.title)
     Link("font", "${Fonts.name(context, spec.font)} ›") { pickingFont = true }
     val step = if (spec.size < 14f) 0.5f else 1f
-    Stepper("size", "${fmt(spec.size)}sp", { set { it.copy(size = (it.size - step).coerceAtLeast(6f)) } }) {
-        set { it.copy(size = (it.size + step).coerceAtMost(160f)) }
+    Stepper("size", "${fmt(spec.size)}sp", { set { it.copy(size = (it.size - step).coerceAtLeast(Theme.MIN_SIZE)) } }) {
+        set { it.copy(size = (it.size + step).coerceAtMost(Theme.MAX_SIZE)) }
     }
     Toggle("bold", spec.bold) { v -> set { it.copy(bold = v) } }
     Stepper(
         "letter spacing",
         "%.2fem".format(spec.spacing),
-        { set { it.copy(spacing = ((it.spacing - 0.01f) * 100).roundToInt().coerceAtLeast(-10) / 100f) } },
-    ) { set { it.copy(spacing = ((it.spacing + 0.01f) * 100).roundToInt().coerceAtMost(50) / 100f) } }
+        { set { it.copy(spacing = (((it.spacing - 0.01f) * 100).roundToInt() / 100f).coerceAtLeast(Theme.MIN_SPACING)) } },
+    ) { set { it.copy(spacing = (((it.spacing + 0.01f) * 100).roundToInt() / 100f).coerceAtMost(Theme.MAX_SPACING)) } }
     Cycle("case", spec.case, TextCase.entries, show = { it.name.lowercase().replace('_', '-') }) { v -> set { it.copy(case = v) } }
     ColorRow("colour", spec.color) { pickingColor = true }
 

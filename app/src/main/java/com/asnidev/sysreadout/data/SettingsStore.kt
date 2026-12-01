@@ -183,8 +183,10 @@ class SettingsStore(private val context: Context) {
      * (from a newer backup) are written as they are and simply not read; a known
      * key with a value of another type is skipped (see Backup.restorable).
      * Settings that never go into backups are kept as they are on this phone.
+     * Returns how many known keys were skipped for a wrong type.
      */
-    suspend fun restore(values: Map<String, Any>) {
+    suspend fun restore(values: Map<String, Any>): Int {
+        val skipped = Backup.skipped(values, knownTypes, NOT_BACKED_UP)
         val usable = Backup.restorable(values, knownTypes, NOT_BACKED_UP)
         context.dataStore.edit { p ->
             val kept = p.asMap().filterKeys { it.name in NOT_BACKED_UP }
@@ -203,6 +205,7 @@ class SettingsStore(private val context: Context) {
                 }
             }
         }
+        return skipped
     }
 
     private fun readTheme(p: Preferences): Theme =
