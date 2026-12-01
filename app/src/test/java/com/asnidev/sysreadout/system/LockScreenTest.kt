@@ -12,20 +12,52 @@ import org.junit.Test
 
 class LockScreenTest {
 
+    /**
+     * Rows checked and kept off a private snapshot. A new probe must go here or
+     * into LockScreen.SAFE_ROWS, or [everyProbeIsClassified] fails.
+     */
+    private val REVIEWED_PRIVATE = setOf(
+        "gps", "gnss", "sun", "env", "tower", "cell", "rf", "link", "ssid", "aps", "wifi", "ip", "net", "data", "bt", // place, network
+        "media", "audio", "ntf", "apps", "alarm", "today", "month", "steps", // habits
+        "mode", "debug", "radio", "os", "kern", "props", // device state an attacker could use
+        "dev", "boot", // identity
+    )
+
     /** Same format as ProbeReader.sample: the id padded to the key column, then the value. */
-    private fun row(id: String) = id.padEnd(ProbeReader.KEY_WIDTH) + "value"
+    private fun row(id: String) = id.padEnd(ProbeReader.KEY_WIDTH) + " value"
 
     @Test
-    fun everyPrivateIdIsARealProbe() {
-        LockScreen.PRIVATE_ROWS.forEach { assertTrue(it, it in ProbeCatalog.byId) }
+    fun everySafeIdIsARealProbe() {
+        LockScreen.SAFE_ROWS.forEach { assertTrue(it, it in ProbeCatalog.byId) }
     }
 
     @Test
-    fun privateRowsAreDroppedAndOthersKept() {
+    fun everyReviewedPrivateIdIsARealProbe() {
+        REVIEWED_PRIVATE.forEach { assertTrue(it, it in ProbeCatalog.byId) }
+    }
+
+    @Test
+    fun everyProbeIsClassified() {
+        ProbeCatalog.all.forEach {
+            val safe = it.id in LockScreen.SAFE_ROWS
+            val hidden = it.id in REVIEWED_PRIVATE
+            assertTrue("${it.id}: add it to SAFE_ROWS or REVIEWED_PRIVATE, not both", safe != hidden)
+        }
+    }
+
+    @Test
+    fun onlySafeRowsAreKeptInOrder() {
         val ids = ProbeCatalog.all.map { it.id }
         val frame = LogFrame(banner = listOf("banner"), pinned = ids.map(::row))
-        assertEquals(ids.filter { it !in LockScreen.PRIVATE_ROWS }.map(::row), LockScreen.privateOnly(frame).pinned)
-        assertEquals(listOf("banner"), LockScreen.privateOnly(frame).banner)
+        val out = LockScreen.privateOnly(frame)
+        assertEquals(ids.filter { it in LockScreen.SAFE_ROWS }.map(::row), out.pinned)
+        assertEquals(listOf("banner"), out.banner)
+    }
+
+    @Test
+    fun unknownRowsAreDropped() {
+        val frame = LogFrame(pinned = listOf(row("future"), row("time"), "nospace"))
+        assertEquals(listOf(row("time")), LockScreen.privateOnly(frame).pinned)
     }
 
     @Test
