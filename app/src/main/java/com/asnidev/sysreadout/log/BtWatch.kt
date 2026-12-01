@@ -76,7 +76,8 @@ class BtWatch(private val context: Context) {
             .distinctBy { it.address }
         if (devices.isEmpty()) return "on, nothing connected"
         return devices.joinToString("  ") { d ->
-            val name = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) d.alias else null) ?: d.name ?: d.address
+            // The name is chosen by whoever owns the device: one clean line, no fake log rows.
+            val name = SafeText.line((if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) d.alias else null) ?: d.name ?: d.address, 40)
             name + (battery(d)?.let { " $it%" } ?: "")
         }
     }

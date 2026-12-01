@@ -253,7 +253,7 @@ class ProbeReader(private val context: Context) {
             ?: meta?.description?.title?.toString()?.takeIf { it.isNotBlank() }
             ?: "untitled"
         val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
-        return title + (artist?.let { " — $it" } ?: "") + " · " + appName(playing.packageName)
+        return SafeText.line(title + (artist?.let { " — $it" } ?: "") + " · " + appName(playing.packageName))
     }
 
     private fun soc(): String {
@@ -400,7 +400,7 @@ class ProbeReader(private val context: Context) {
 
     private fun cell(): String? {
         if (tm.phoneType == TelephonyManager.PHONE_TYPE_NONE) return null
-        val operator = tm.networkOperatorName.ifBlank { "no service" } +
+        val operator = SafeText.line(tm.networkOperatorName).ifBlank { "no service" } +
             // Readable as a system property without the phone permission.
             (SystemProps["gsm.network.type"]?.substringBefore(',')?.takeIf { it != "Unknown" }?.let { " $it" } ?: "")
         val strength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -620,7 +620,7 @@ class ProbeReader(private val context: Context) {
         return type + (phone.override?.let { " ($it)" } ?: "") +
             (if (bandwidths.isEmpty()) "" else "  bw ${bandwidths.joinToString("+") { "${it / 1000}" }}MHz") +
             (if (tm.isNetworkRoaming) "  roaming" else "") +
-            (tm.simOperatorName.takeIf { it.isNotBlank() }?.let { "  sim $it" } ?: "")
+            (tm.simOperatorName.takeIf { it.isNotBlank() }?.let { "  sim ${SafeText.line(it, 40)}" } ?: "")
     }
 
     @SuppressLint("MissingPermission") // read() checked the location permission
@@ -647,7 +647,7 @@ class ProbeReader(private val context: Context) {
         if (!wm.isWifiEnabled) return "wifi off"
         val info = wm.connectionInfo ?: return "not connected"
         if (info.networkId == -1 && info.rssi <= -127) return "not connected"
-        val name = info.ssid?.removeSurrounding("\"")?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        val name = info.ssid?.removeSurrounding("\"")?.let { SafeText.line(it, 64) }?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
             ?: return "name hidden: location must be on"
         val standard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) WIFI_STANDARDS[info.wifiStandard] else null
         return "\"$name\"  ${info.bssid ?: "?"}  ch ${channel(info.frequency)}" + (standard?.let { "  $it" } ?: "")
@@ -669,7 +669,7 @@ class ProbeReader(private val context: Context) {
         val best = results.maxBy { it.level }
         @Suppress("DEPRECATION")
         val bestName = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) best.wifiSsid?.toString() else best.SSID)
-            ?.removeSurrounding("\"")?.ifBlank { null } ?: "hidden"
+            ?.removeSurrounding("\"")?.let { SafeText.line(it, 64) }?.ifBlank { null } ?: "hidden"
         return "${results.size} nearby (2.4G $g24 · 5G $g5" + (if (g6 > 0) " · 6G $g6" else "") + ")" +
             "  best \"$bestName\" ${best.level}dBm"
     }
