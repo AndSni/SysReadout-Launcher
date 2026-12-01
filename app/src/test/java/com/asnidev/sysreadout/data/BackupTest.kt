@@ -109,6 +109,24 @@ class BackupTest {
     }
 
     @Test
+    fun wrongTypesAreCountedAsSkipped() {
+        val values = mapOf("show_clock" to "x", "log_interval" to true, "banner" to "ok", "from_newer" to 1)
+        assertEquals(2, Backup.skipped(values, known, emptySet()))
+    }
+
+    @Test
+    fun nothingIsSkippedForAGoodBackup() {
+        val values = mapOf("show_clock" to false, "from_newer" to 0.5f)
+        assertEquals(0, Backup.skipped(values, known, emptySet()))
+    }
+
+    @Test
+    fun aLocalOnlyKeyIsNotCountedAsSkipped() {
+        val values = mapOf("hidden_contacts" to setOf("k"), "show_clock" to "x")
+        assertEquals(1, Backup.skipped(values, known + ("hidden_contacts" to "strings"), setOf("hidden_contacts")))
+    }
+
+    @Test
     fun theStoreKnowsItsKeyTypes() {
         val types = SettingsStore.knownTypes
         assertEquals("bool", types["show_clock"])

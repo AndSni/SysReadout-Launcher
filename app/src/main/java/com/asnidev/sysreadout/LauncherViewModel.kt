@@ -246,11 +246,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }.onFailure { Log.w(TAG, "backup failed", it) }.getOrDefault(false)
     }
 
-    /**
-     * Reads a backup from [uri] and replaces the current settings and fonts with it.
-     * Returns null on success, or what went wrong, for the user.
-     */
-    suspend fun restoreBackup(uri: Uri): String? = withContext(Dispatchers.IO) {
+    /** What [readBackup] found: a valid backup, or what went wrong, for the user. */
+    sealed interface BackupRead {
+        class Ok(val backup: Backup) : BackupRead
+        class Failed(val message: String) : BackupRead
+    }
+
+    /** Reads and checks a backup from [uri]. Changes nothing; see [applyBackup]. */
+    suspend fun readBackup(uri: Uri): BackupRead = withContext(Dispatchers.IO) {
         val app = getApplication<Application>()
         // Under the size limit a file can still be too big for a small heap once read and parsed.
         val text = try {
@@ -267,21 +270,33 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 out.toString(Charsets.UTF_8.name())
             }
         } catch (e: OutOfMemoryError) {
-            return@withContext "that file is too big"
+            return@withContext BackupRead.Failed("that file is too big")
         } catch (e: Exception) {
             null
-        } ?: return@withContext "couldn't read that file"
-        val backup = try {
-            Backup.fromJson(text)
+        } ?: return@withContext BackupRead.Failed("couldn't read that file")
+        try {
+            BackupRead.Ok(Backup.fromJson(text))
         } catch (e: Backup.InvalidBackup) {
-            return@withContext e.message
+            BackupRead.Failed(e.message ?: "not a sysreadout backup")
         } catch (e: OutOfMemoryError) {
-            return@withContext "that file is too big"
+            BackupRead.Failed("that file is too big")
         }
+    }
+
+    /**
+     * Replaces the current settings and fonts with [backup]. Returns null on
+     * success, or a note for the user when something was left out.
+     */
+    suspend fun applyBackup(backup: Backup): String? = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
         val badFonts = backup.fonts.count { (name, bytes) -> !Fonts.restore(app, name, bytes) }
-        store.restore(backup.settings)
+        val skipped = store.restore(backup.settings)
         withContext(Dispatchers.Main) { fontsVersion++ }
-        if (badFonts > 0) "restored, but $badFonts font(s) couldn't be used" else null
+        val left = listOfNotNull(
+            if (skipped > 0) "$skipped setting${if (skipped == 1) "" else "s"} skipped" else null,
+            if (badFonts > 0) "$badFonts font(s) couldn't be used" else null,
+        )
+        if (left.isEmpty()) null else "restored; " + left.joinToString(", ")
     }
 
     /** Re-reads contacts if search is on: the permission may have been granted or revoked meanwhile. */

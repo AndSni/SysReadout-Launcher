@@ -38,8 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.asnidev.sysreadout.LauncherViewModel
 import com.asnidev.sysreadout.data.AppKey
+import com.asnidev.sysreadout.data.Backup
 import com.asnidev.sysreadout.data.ContactAction
 import com.asnidev.sysreadout.data.EntryStyle
 import com.asnidev.sysreadout.data.HAlign
@@ -197,6 +199,16 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
             vm.update { it.copy(doubleTapLock = v) }
             if (v && !LockService.isRunning) SystemActions.openAccessibilitySettings(context)
         }
+        // Not observable: re-read after coming back from the accessibility settings.
+        var lockRunning by remember { mutableStateOf(LockService.isRunning) }
+        LifecycleResumeEffect(Unit) {
+            lockRunning = LockService.isRunning
+            onPauseOrDispose {}
+        }
+        if (prefs.doubleTapLock && !lockRunning) {
+            Note("the lock service is off, so double-tap does nothing yet.")
+            Link("open accessibility settings") { SystemActions.openAccessibilitySettings(context) }
+        }
     } else {
         Note("double-tap to lock needs Android 9 or newer.")
     }
@@ -273,7 +285,7 @@ private fun GesturePickerDialog(onDismiss: () -> Unit, onPick: (GestureKind) -> 
 private fun BackupSection(vm: LauncherViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var restoring by remember { mutableStateOf<Uri?>(null) }
+    var restoring by remember { mutableStateOf<Backup?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             scope.launch {
@@ -282,7 +294,17 @@ private fun BackupSection(vm: LauncherViewModel) {
             }
         }
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // Read and check the file first: a file that isn't a backup gets the error and no dialog.
+        if (uri != null) {
+            scope.launch {
+                when (val r = vm.readBackup(uri)) {
+                    is LauncherViewModel.BackupRead.Ok -> restoring = r.backup
+                    is LauncherViewModel.BackupRead.Failed -> Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     Section("backup")
     Link("save backup", "to a file ›") {
@@ -294,7 +316,7 @@ private fun BackupSection(vm: LauncherViewModel) {
     }
     Note("home, drawer, log, look, presets, monitor settings, launch history and imported fonts. no contacts, log data or wallpaper images are in it.")
 
-    restoring?.let { uri ->
+    restoring?.let { backup ->
         AlertDialog(
             onDismissRequest = { restoring = null },
             title = { Text("restore backup?", style = Type.row) },
@@ -303,7 +325,7 @@ private fun BackupSection(vm: LauncherViewModel) {
                 TextButton(onClick = {
                     restoring = null
                     scope.launch {
-                        val problem = vm.restoreBackup(uri)
+                        val problem = vm.applyBackup(backup)
                         Toast.makeText(context, problem ?: "backup restored", Toast.LENGTH_LONG).show()
                     }
                 }) { Text("restore", style = Type.row) }
@@ -410,7 +432,7 @@ private fun LockScreenSection(vm: LauncherViewModel) {
             Note(
                 "the log, drawn with your theme and crt effects, redrawn each time the screen turns off (at most once a minute). android draws its clock and notifications on top. " +
                     if (prefs.snapshotPrivate) {
-                        "private: only rows like time, battery and cpu. no location, altitude or satellites, network, operator or bluetooth names, roaming, media, audio output, do-not-disturb, notifications, alarms, calendar, steps, app tables, connections, dns, debug status or stream."
+                        "private: only time, uptime, moon, cpu, memory, temperatures, battery, storage, display and compass. every other row, all tables and the stream stay off."
                     } else {
                         "everything the log shows, readable by anyone holding the locked phone: location, network names, notifications, apps and dns included."
                     },
