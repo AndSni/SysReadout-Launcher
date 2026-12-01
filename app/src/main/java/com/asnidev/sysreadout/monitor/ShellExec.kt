@@ -13,7 +13,9 @@ import java.util.concurrent.TimeUnit
 
 /** Bumped whenever [IShellService]'s behaviour changes, so an older running helper gets replaced. */
 object ShellProtocol {
-    const val VERSION = 4 // 3: commands and paths are allow-listed (ShellPolicy); 4: exact /proc files
+    // 3: commands and paths are allow-listed (ShellPolicy); 4: exact /proc files;
+    // 5: the helper refuses callers other than SysReadout
+    const val VERSION = 5
 }
 
 /**
