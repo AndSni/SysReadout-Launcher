@@ -33,6 +33,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.TransformedText
@@ -223,7 +225,12 @@ fun Drawer(vm: LauncherViewModel) {
                         color = styled.accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = searchWeb).padding(vertical = 7.dp),
+                        // One button node with its text, so TalkBack and uiautomator can find it.
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {}
+                            .clickable(onClickLabel = "search the web", role = Role.Button, onClick = searchWeb)
+                            .padding(vertical = 7.dp),
                     )
                 }
             }

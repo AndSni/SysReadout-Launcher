@@ -87,7 +87,7 @@
         </activity>
 
         <!-- "Add to home screen" from other apps (e.g. a web page in Chrome): the shortcut
-             goes into the drawer. Shows no screen of its own. -->
+             goes into the drawer after the user confirms it in a small dialog. -->
         <activity
             android:name=".apps.PinShortcutActivity"
             android:excludeFromRecents="true"

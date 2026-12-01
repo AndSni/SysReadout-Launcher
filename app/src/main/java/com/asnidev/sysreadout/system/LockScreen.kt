@@ -35,7 +35,10 @@ object LockScreen {
      * Log rows that say where you are, who you're near or what you're doing:
      * left off a private snapshot, since anyone holding the locked phone sees it.
      */
-    val PRIVATE_ROWS = setOf("gps", "ssid", "aps", "ip", "tower", "cell", "bt", "media", "ntf", "apps", "sun")
+    val PRIVATE_ROWS = setOf(
+        "gps", "gnss", "ssid", "aps", "ip", "tower", "cell", "bt", "sun", "env", // place
+        "media", "ntf", "apps", "alarm", "today", "steps", "month", "debug", // habits and device state
+    )
 
     /** The frame without private rows, tables (apps, connections, DNS, notifications) or stream. */
     fun privateOnly(frame: LogFrame): LogFrame {

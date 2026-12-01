@@ -173,7 +173,7 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
             vm.clearHistory()
             Toast.makeText(context, "history cleared", Toast.LENGTH_SHORT).show()
         }
-        Note("among equally good matches, what you open most (lately) comes first. kept on this phone only, apps and shortcuts only, never contacts. switching this off also stops recording.")
+        Note("among equally good matches, what you open most (lately) comes first. kept on this phone and in your backups only, apps and shortcuts only, never contacts. switching this off also stops recording.")
     }
     ContactSearchToggle(vm)
     Toggle("app shortcuts in search", prefs.appShortcuts) { v -> vm.update { it.copy(appShortcuts = v) } }
@@ -410,7 +410,7 @@ private fun LockScreenSection(vm: LauncherViewModel) {
             Note(
                 "the log, drawn with your theme and crt effects, redrawn each time the screen turns off (at most once a minute). android draws its clock and notifications on top. " +
                     if (prefs.snapshotPrivate) {
-                        "private: only rows like time, battery and cpu. no location, network or bluetooth names, media, notifications, app tables, connections, dns or stream."
+                        "private: only rows like time, battery and cpu. no location, altitude or satellites, network or bluetooth names, media, notifications, alarms, calendar, steps, app tables, connections, dns, debug status or stream."
                     } else {
                         "everything the log shows, readable by anyone holding the locked phone: location, network names, notifications, apps and dns included."
                     },
