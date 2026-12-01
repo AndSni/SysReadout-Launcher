@@ -294,7 +294,7 @@ private fun ProbeRow(probe: ProbeInfo, on: Boolean, onToggle: () -> Unit, traili
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                (if (on) "[x] " else "[ ] ") + probe.id.padEnd(ProbeReader.KEY_WIDTH),
+                (if (on) "[x] " else "[ ] ") + ProbeReader.key(probe.id),
                 style = Type.row,
                 color = if (on) Palette.log else Palette.fg,
             )
