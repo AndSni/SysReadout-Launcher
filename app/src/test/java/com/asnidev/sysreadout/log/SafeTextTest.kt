@@ -63,6 +63,18 @@ class SafeTextTest {
     }
 
     @Test
+    fun invisibleFormatCharactersAreRemoved() {
+        // Zero-width space and joiner, word joiner, BOM, soft hyphen, Arabic letter mark, a tag character.
+        assertEquals("google.com", SafeText.line("goo​g‍l⁠e﻿.c­o؜m󠁁"))
+    }
+
+    @Test
+    fun combiningMarksAreLimited() {
+        assertEquals("é̂x", SafeText.line("é̂̃̄̅x"))
+        assertEquals("Zoé", SafeText.line("Zoé")) // a real accent stays
+    }
+
+    @Test
     fun aCutDoesNotSplitASurrogatePair() {
         val out = SafeText.line("abc😀def", 5)
         assertFalse(out.any { it.isSurrogate() })

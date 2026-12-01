@@ -684,9 +684,10 @@ class LogEngine(
             parts.addFirst(pkg.substringAfterLast('.'))
             pkg = pkg.substringBeforeLast('.')
         }
-        val label = appLabel(pkg) ?: return shortPkg(p.name)
+        val label = appLabel(pkg) ?: return SafeText.line(shortPkg(p.name), 60)
         val suffix = listOf(parts.joinToString("."), p.name.substringAfter(':', "")).filter { it.isNotEmpty() }
-        return if (suffix.isEmpty()) label else label + ":" + suffix.joinToString(":")
+        // The process name comes from the app itself: sanitized like the label.
+        return SafeText.line(if (suffix.isEmpty()) label else label + ":" + suffix.joinToString(":"), 60)
     }
 
     /**
