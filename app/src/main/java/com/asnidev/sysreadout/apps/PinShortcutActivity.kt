@@ -2,7 +2,9 @@ package com.asnidev.sysreadout.apps
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.DialogInterface
 import android.content.pm.LauncherApps
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 
@@ -34,8 +36,10 @@ class PinShortcutActivity : Activity() {
             finish()
             return
         }
-        val label = request.shortcutInfo?.shortLabel ?: "shortcut"
-        val from = appLabel(request.shortcutInfo?.`package`)
+        // The asking app writes the label: one short line, so it can't fake a "from" line of its own.
+        val label = clean(request.shortcutInfo?.shortLabel?.toString()).ifEmpty { "shortcut" }
+        val pkg = request.shortcutInfo?.`package`
+        val from = clean(appLabel(pkg)) + if (pkg != null) " ($pkg)" else ""
         // A rotation recreates the activity and shows the dialog again; nothing is accepted until "add".
         dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("add to drawer?")
@@ -51,8 +55,14 @@ class PinShortcutActivity : Activity() {
             .setOnDismissListener { finish() }
             .create()
             .apply { setCanceledOnTouchOutside(true) }
+        // No "add" through an overlay another app draws on top (tapjacking).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dialog?.window?.setHideOverlayWindows(true)
         dialog?.show()
+        dialog?.getButton(DialogInterface.BUTTON_POSITIVE)?.filterTouchesWhenObscured = true
     }
+
+    private fun clean(s: String?): String =
+        s.orEmpty().filterNot { it.isISOControl() }.trim().let { if (it.length > MAX_LABEL) it.take(MAX_LABEL) + "…" else it }
 
     override fun onDestroy() {
         // Recreated on rotation: drop the old dialog without finishing the new activity.
@@ -70,4 +80,8 @@ class PinShortcutActivity : Activity() {
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        const val MAX_LABEL = 40
+    }
 }

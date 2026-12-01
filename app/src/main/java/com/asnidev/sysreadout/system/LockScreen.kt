@@ -37,7 +37,8 @@ object LockScreen {
      */
     val PRIVATE_ROWS = setOf(
         "gps", "gnss", "ssid", "aps", "ip", "tower", "cell", "bt", "sun", "env", // place
-        "media", "ntf", "apps", "alarm", "today", "steps", "month", "debug", // habits and device state
+        "link", // operator and roaming
+        "media", "audio", "mode", "ntf", "apps", "alarm", "today", "steps", "month", "debug", // habits and device state
     )
 
     /** The frame without private rows, tables (apps, connections, DNS, notifications) or stream. */

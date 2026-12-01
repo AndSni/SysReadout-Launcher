@@ -40,6 +40,8 @@
     <!-- Optional "search contacts" in the drawer; asked for only when the user switches
          it on. Contacts are read into memory for matching and never stored or sent. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Install-time, no prompt: hides other apps' overlays over the "add to drawer?" dialog. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <!-- None of that hardware is required to install. -->
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
