@@ -320,7 +320,7 @@ private fun BackupSection(vm: LauncherViewModel) {
         AlertDialog(
             onDismissRequest = { restoring = null },
             title = { Text("restore backup?", style = Type.row) },
-            text = { Text("this replaces all your current settings and pinned apps.", style = Type.small) },
+            text = { Text("this replaces your current settings and pinned apps. lock-screen settings stay as they are.", style = Type.small) },
             confirmButton = {
                 TextButton(onClick = {
                     restoring = null
