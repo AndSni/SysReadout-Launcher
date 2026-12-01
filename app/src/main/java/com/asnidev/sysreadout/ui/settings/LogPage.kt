@@ -233,6 +233,7 @@ private fun DnsMonitorSection(vm: LauncherViewModel) {
             DnsVpnService.stop(context)
         }
     }
+    Note("while it's on, lookups go to your network's dns server without encryption; private dns set to automatic is bypassed.")
     if (m.dnsVpn && !running) Note("switched on but not running: another vpn may have taken over.")
     if (strictPrivateDns) {
         Note("private dns is set to a specific provider, so android sends lookups there directly and the monitor sees none. set private dns to automatic or off to use it.")

@@ -314,7 +314,7 @@ private fun BackupSection(vm: LauncherViewModel) {
     Link("restore backup", "from a file ›") {
         pick.launchOr(context, "no app to pick a file with", arrayOf("application/json", "text/plain", "application/octet-stream"))
     }
-    Note("home, drawer, log, look, presets, monitor settings, launch history and imported fonts. no contacts, log data or wallpaper images are in it.")
+    Note("home, drawer, log, look, presets, monitor settings, launch history and imported fonts. no contacts, log data or wallpaper images are in it. restoring keeps this phone's lock-screen settings.")
 
     restoring?.let { backup ->
         AlertDialog(
@@ -434,7 +434,7 @@ private fun LockScreenSection(vm: LauncherViewModel) {
                     if (prefs.snapshotPrivate) {
                         "private: only time, moon, cpu, memory, temperatures, battery, storage, display and compass. every other row, all tables and the stream stay off, and the banner shows only {year}, {date}, {time}, {weekday} and {battery}."
                     } else {
-                        "everything the log shows, readable by anyone holding the locked phone: location, network names, notifications, apps and dns included."
+                        "not private: anyone holding the locked phone can read everything the log shows, including notification titles, dns lookups, network names and location."
                     },
             )
         }
