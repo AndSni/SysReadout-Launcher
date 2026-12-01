@@ -6,6 +6,10 @@ on:
   pull_request:
     paths: ["app/**", "gradle/**", "*.gradle.kts", "gradle.properties", ".github/workflows/android.yml"]
 
+# Builds and tests only: no write access.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
