@@ -45,7 +45,9 @@ data class Crt(
         fun fromJson(o: JSONObject?): Crt {
             val d = Crt()
             if (o == null) return d
-            fun f(key: String, def: Float) = o.optDouble(key, def.toDouble()).toFloat().coerceIn(0f, 1f)
+            // coerceIn lets NaN through: a non-number from a file falls back instead.
+            fun f(key: String, def: Float) =
+                o.optDouble(key, def.toDouble()).takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 1f) ?: def
             return Crt(
                 glow = f("glow", d.glow), scanlines = f("scanlines", d.scanlines), curvature = f("curvature", d.curvature),
                 vignette = f("vignette", d.vignette), fringe = f("fringe", d.fringe), flicker = f("flicker", d.flicker),
