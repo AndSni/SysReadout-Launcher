@@ -67,4 +67,54 @@ class BackupTest {
         assertNull(Backup.fontName("..."))
         assertNull(Backup.fontName("x.exe"))
     }
+
+    private val known = mapOf("show_clock" to "bool", "log_interval" to "int", "banner" to "string", "hidden" to "strings")
+
+    @Test
+    fun aKnownKeyWithAnotherTypeIsNotRestored() {
+        val values = mapOf("show_clock" to "x", "log_interval" to true, "banner" to 5, "hidden" to "a/b#0")
+        assertEquals(emptyMap<String, Any>(), Backup.restorable(values, known, emptySet()))
+    }
+
+    @Test
+    fun aKnownKeyWithItsOwnTypeIsRestored() {
+        val values = mapOf("show_clock" to false, "log_interval" to 5, "banner" to "MY PHONE", "hidden" to setOf("a/b#0"))
+        assertEquals(values, Backup.restorable(values, known, emptySet()))
+    }
+
+    @Test
+    fun anUnknownKeyIsRestoredAsItIs() {
+        val values = mapOf("from_a_newer_version" to 1_099_511_627_776L, "another" to 0.5f)
+        assertEquals(values, Backup.restorable(values, known, emptySet()))
+    }
+
+    @Test
+    fun aLocalOnlyKeyIsNeverRestored() {
+        val values = mapOf("hidden_contacts" to setOf("lookup-key"), "show_clock" to true)
+        assertEquals(
+            mapOf("show_clock" to true),
+            Backup.restorable(values, known + ("hidden_contacts" to "strings"), setOf("hidden_contacts")),
+        )
+    }
+
+    @Test
+    fun aWrongTypeFromAFileIsDropped() {
+        val text = """{"format":"sysreadout-backup","version":1,
+            "settings":{"show_clock":{"t":"string","v":"x"},"show_date":{"t":"bool","v":false}}}"""
+        val b = Backup.fromJson(text, dec)
+        assertEquals(
+            mapOf("show_date" to false),
+            Backup.restorable(b.settings, mapOf("show_clock" to "bool", "show_date" to "bool"), emptySet()),
+        )
+    }
+
+    @Test
+    fun theStoreKnowsItsKeyTypes() {
+        val types = SettingsStore.knownTypes
+        assertEquals("bool", types["show_clock"])
+        assertEquals("int", types["log_interval"])
+        assertEquals("string", types["theme"])
+        assertEquals("strings", types["hidden"])
+        assertNull(types[SettingsStore.HIDDEN_CONTACTS]) // in the local-only file now
+    }
 }

@@ -171,10 +171,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Redraws the lock-screen snapshot; at most once a minute unless [force]d. */
     /** The theme as drawn: the one being previewed or saved, in OLED black when that's on. */
     private fun shownTheme(): Theme = (previewTheme ?: theme.value).oled(prefs.value.oled)
 
+    /** Redraws the lock-screen snapshot; at most once a minute unless [force]d. */
     fun updateLockSnapshot(force: Boolean = true) {
         if (safeMode.value) return
         val now = System.currentTimeMillis()
@@ -252,7 +252,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun restoreBackup(uri: Uri): String? = withContext(Dispatchers.IO) {
         val app = getApplication<Application>()
-        val text = runCatching {
+        // Under the size limit a file can still be too big for a small heap once read and parsed.
+        val text = try {
             app.contentResolver.openInputStream(uri)?.use { input ->
                 // A real backup is a few kB plus fonts; refuse anything absurd before reading it all.
                 val out = java.io.ByteArrayOutputStream()
@@ -265,11 +266,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 out.toString(Charsets.UTF_8.name())
             }
-        }.getOrNull() ?: return@withContext "couldn't read that file"
+        } catch (e: OutOfMemoryError) {
+            return@withContext "that file is too big"
+        } catch (e: Exception) {
+            null
+        } ?: return@withContext "couldn't read that file"
         val backup = try {
             Backup.fromJson(text)
         } catch (e: Backup.InvalidBackup) {
             return@withContext e.message
+        } catch (e: OutOfMemoryError) {
+            return@withContext "that file is too big"
         }
         val badFonts = backup.fonts.count { (name, bytes) -> !Fonts.restore(app, name, bytes) }
         store.restore(backup.settings)
@@ -348,7 +355,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return ok
     }
 
-    /** Does the tap action chosen in settings; a contact without a number is opened instead. */
     /** Does a swipe's action; returns what to tell the user if it couldn't. */
     fun perform(gesture: Gesture): String? {
         val app = getApplication<Application>()
@@ -382,6 +388,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun unhideContact(lookupKey: String) = update { it.copy(hiddenContacts = it.hiddenContacts - lookupKey) }
 
+    /** Does the tap action chosen in settings; a contact without a number is opened instead. */
     fun openContact(contact: ContactEntry, action: ContactAction = prefs.value.contactAction): Boolean {
         val ok = when {
             contact.number == null -> contacts.open(contact)
@@ -487,6 +494,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "SysReadout"
-        const val MAX_BACKUP_BYTES = 32 * 1024 * 1024
+        const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
     }
 }

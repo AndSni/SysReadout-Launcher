@@ -2,6 +2,7 @@ package com.asnidev.sysreadout.data
 
 import android.content.Context
 import android.util.Log
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -16,6 +17,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -31,6 +33,45 @@ private val Context.dataStore by preferencesDataStore(
     },
 )
 
+/**
+ * Settings that must stay on this phone, in their own file so Android's own
+ * backup and device transfer leave it out too (see backup_rules.xml and
+ * data_extraction_rules.xml). Hidden contacts moved here from "launcher" in 0.2.6.
+ */
+private val Context.localStore by preferencesDataStore(
+    name = "local_only",
+    corruptionHandler = ReplaceFileCorruptionHandler {
+        Log.w("SettingsStore", "local settings file was corrupt; starting from defaults", it)
+        emptyPreferences()
+    },
+    produceMigrations = { context -> listOf(HiddenContactsMove(context)) },
+)
+
+private val hiddenContactsKey = stringSetPreferencesKey(SettingsStore.HIDDEN_CONTACTS)
+
+/** Moves hidden contacts out of the "launcher" file once, then removes them there. */
+private class HiddenContactsMove(private val context: Context) : DataMigration<Preferences> {
+    private suspend fun old(): Set<String>? =
+        runCatching { context.dataStore.data.first().typed(hiddenContactsKey) }.getOrNull()
+
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        runCatching { hiddenContactsKey in context.dataStore.data.first() }.getOrDefault(false)
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val old = old() ?: return currentData
+        return currentData.toMutablePreferences().apply {
+            this[hiddenContactsKey] = (typed(hiddenContactsKey) ?: emptySet()) + old
+        }.toPreferences()
+    }
+
+    override suspend fun cleanUp() {
+        context.dataStore.edit { it.remove(hiddenContactsKey) }
+    }
+}
+
+/** The value at [key], or null when it's missing or of another type (a hand-made or damaged backup). */
+private inline fun <reified T> Preferences.typed(key: Preferences.Key<T>): T? = asMap()[key] as? T
+
 class SettingsStore(private val context: Context) {
 
     private val data: Flow<Preferences> = context.dataStore.data.catch { e ->
@@ -39,64 +80,85 @@ class SettingsStore(private val context: Context) {
         emit(emptyPreferences())
     }
 
-    private object K {
-        val pinned = stringPreferencesKey("pinned")
-        val hidden = stringSetPreferencesKey("hidden")
-        val renames = stringSetPreferencesKey("renames")
-        val showClock = booleanPreferencesKey("show_clock")
-        val showDate = booleanPreferencesKey("show_date")
-        val showLog = booleanPreferencesKey("show_log")
-        val entryStyle = stringPreferencesKey("entry_style")
-        val hAlign = stringPreferencesKey("h_align")
-        val vAlign = stringPreferencesKey("v_align")
-        val swipeLeft = stringPreferencesKey("swipe_left")
-        val swipeRight = stringPreferencesKey("swipe_right")
-        val doubleTapLock = booleanPreferencesKey("double_tap_lock")
-        val autoKeyboard = booleanPreferencesKey("auto_keyboard")
-        val autoLaunch = booleanPreferencesKey("auto_launch")
-        val searchContacts = booleanPreferencesKey("search_contacts")
-        val contactAction = stringPreferencesKey("contact_action")
-        val hiddenContacts = stringSetPreferencesKey(HIDDEN_CONTACTS)
-        val webSearch = booleanPreferencesKey("web_search")
-        val appShortcuts = booleanPreferencesKey("app_shortcuts")
-        val sortByHistory = booleanPreferencesKey("sort_by_history")
-        val history = stringPreferencesKey("launch_history")
-        val logRows = stringPreferencesKey("log_rows")
-        val logInterval = intPreferencesKey("log_interval")
-        val showStream = booleanPreferencesKey("show_stream")
-        val streamTimestamps = booleanPreferencesKey("stream_timestamps")
-        val theme = stringPreferencesKey("theme")
-        val presets = stringPreferencesKey("presets")
-        val monitor = stringPreferencesKey("monitor")
-        val showBanner = booleanPreferencesKey("show_banner")
-        val banner = stringPreferencesKey("banner")
-        val bannerAlign = stringPreferencesKey("banner_align")
-        val lockMode = stringPreferencesKey("lock_mode")
-        val snapshotPrivate = booleanPreferencesKey("snapshot_private")
-        val oled = booleanPreferencesKey("oled")
-        val logLayout = stringPreferencesKey("log_layout")
-        val feedTop = booleanPreferencesKey("feed_newest_at_top")
+    private val localData: Flow<Preferences> = context.localStore.data.catch { e ->
+        if (e !is IOException) throw e
+        Log.w("SettingsStore", "couldn't read local settings", e)
+        emit(emptyPreferences())
     }
 
-    val prefs: Flow<LauncherPrefs> = data.map(::read)
+    private object K {
+        /** Every key by name, with its type as a backup file names it (see Backup.typeOf). */
+        val types = HashMap<String, String>()
+
+        val pinned = str("pinned")
+        val hidden = strs("hidden")
+        val renames = strs("renames")
+        val showClock = bool("show_clock")
+        val showDate = bool("show_date")
+        val showLog = bool("show_log")
+        val entryStyle = str("entry_style")
+        val hAlign = str("h_align")
+        val vAlign = str("v_align")
+        val swipeLeft = str("swipe_left")
+        val swipeRight = str("swipe_right")
+        val doubleTapLock = bool("double_tap_lock")
+        val autoKeyboard = bool("auto_keyboard")
+        val autoLaunch = bool("auto_launch")
+        val searchContacts = bool("search_contacts")
+        val contactAction = str("contact_action")
+        val webSearch = bool("web_search")
+        val appShortcuts = bool("app_shortcuts")
+        val sortByHistory = bool("sort_by_history")
+        val history = str("launch_history")
+        val logRows = str("log_rows")
+        val logInterval = int("log_interval")
+        val showStream = bool("show_stream")
+        val streamTimestamps = bool("stream_timestamps")
+        val theme = str("theme")
+        val presets = str("presets")
+        val monitor = str("monitor")
+        val showBanner = bool("show_banner")
+        val banner = str("banner")
+        val bannerAlign = str("banner_align")
+        val lockMode = str("lock_mode")
+        val snapshotPrivate = bool("snapshot_private")
+        val oled = bool("oled")
+        val logLayout = str("log_layout")
+        val feedTop = bool("feed_newest_at_top")
+
+        private fun bool(name: String) = booleanPreferencesKey(name).also { types[name] = "bool" }
+        private fun int(name: String) = intPreferencesKey(name).also { types[name] = "int" }
+        private fun str(name: String) = stringPreferencesKey(name).also { types[name] = "string" }
+        private fun strs(name: String) = stringSetPreferencesKey(name).also { types[name] = "strings" }
+    }
+
+    val prefs: Flow<LauncherPrefs> =
+        combine(data, localData) { p, local -> read(p, local.typed(hiddenContactsKey) ?: emptySet()) }
 
     val theme: Flow<Theme> = data.map(::readTheme)
 
-    val presets: Flow<List<Preset>> = data.map { presetsFromJson(it[K.presets]) }
+    val presets: Flow<List<Preset>> = data.map { presetsFromJson(it.typed(K.presets)) }
 
-    val history: Flow<Map<String, Usage>> = data.map { LaunchHistory.fromJson(it[K.history]) }
+    val history: Flow<Map<String, Usage>> = data.map { LaunchHistory.fromJson(it.typed(K.history)) }
 
     suspend fun updateHistory(transform: (Map<String, Usage>) -> Map<String, Usage>) {
         context.dataStore.edit { p ->
-            val next = transform(LaunchHistory.fromJson(p[K.history]))
+            val next = transform(LaunchHistory.fromJson(p.typed(K.history)))
             if (next.isEmpty()) p.remove(K.history) else p[K.history] = LaunchHistory.toJson(next)
         }
     }
 
-    val monitor: Flow<MonitorPrefs> = data.map { MonitorPrefs.fromJson(it[K.monitor]) }
+    val monitor: Flow<MonitorPrefs> = data.map { MonitorPrefs.fromJson(it.typed(K.monitor)) }
 
     suspend fun update(transform: (LauncherPrefs) -> LauncherPrefs) {
-        context.dataStore.edit { p -> write(p, transform(read(p))) }
+        // Always the local file first, then "launcher" (nothing edits them the other way round).
+        context.localStore.edit { local ->
+            context.dataStore.edit { p ->
+                val next = transform(read(p, local.typed(hiddenContactsKey) ?: emptySet()))
+                write(p, next)
+                if (next.hiddenContacts.isEmpty()) local.remove(hiddenContactsKey) else local[hiddenContactsKey] = next.hiddenContacts
+            }
+        }
     }
 
     suspend fun updateTheme(transform: (Theme) -> Theme) {
@@ -104,11 +166,11 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun updatePresets(transform: (List<Preset>) -> List<Preset>) {
-        context.dataStore.edit { p -> p[K.presets] = transform(presetsFromJson(p[K.presets])).toJson() }
+        context.dataStore.edit { p -> p[K.presets] = transform(presetsFromJson(p.typed(K.presets))).toJson() }
     }
 
     suspend fun updateMonitor(transform: (MonitorPrefs) -> MonitorPrefs) {
-        context.dataStore.edit { p -> p[K.monitor] = transform(MonitorPrefs.fromJson(p[K.monitor])).toJson() }
+        context.dataStore.edit { p -> p[K.monitor] = transform(MonitorPrefs.fromJson(p.typed(K.monitor))).toJson() }
     }
 
     /** Every saved setting by key, for a backup. */
@@ -118,17 +180,18 @@ class SettingsStore(private val context: Context) {
     /**
      * Replaces every setting with [values] from a backup: anything the backup
      * doesn't have goes back to its default. Keys this version doesn't know
-     * (from a newer backup) are written as they are and simply not read.
+     * (from a newer backup) are written as they are and simply not read; a known
+     * key with a value of another type is skipped (see Backup.restorable).
      * Settings that never go into backups are kept as they are on this phone.
      */
     suspend fun restore(values: Map<String, Any>) {
+        val usable = Backup.restorable(values, knownTypes, NOT_BACKED_UP)
         context.dataStore.edit { p ->
             val kept = p.asMap().filterKeys { it.name in NOT_BACKED_UP }
             p.clear()
             @Suppress("UNCHECKED_CAST")
             kept.forEach { (k, v) -> p[k as Preferences.Key<Any>] = v }
-            values.forEach { (name, v) ->
-                if (name in NOT_BACKED_UP) return@forEach // a hand-made backup can't set them either
+            usable.forEach { (name, v) ->
                 @Suppress("UNCHECKED_CAST")
                 when (v) {
                     is Boolean -> p[booleanPreferencesKey(name)] = v
@@ -143,46 +206,46 @@ class SettingsStore(private val context: Context) {
     }
 
     private fun readTheme(p: Preferences): Theme =
-        p[K.theme]?.let { runCatching { Theme.fromJson(JSONObject(it)) }.getOrNull() } ?: Presets.default.theme
+        p.typed(K.theme)?.let { runCatching { Theme.fromJson(JSONObject(it)) }.getOrNull() } ?: Presets.default.theme
 
-    private fun read(p: Preferences): LauncherPrefs {
+    private fun read(p: Preferences, hiddenContacts: Set<String>): LauncherPrefs {
         val d = LauncherPrefs()
         return LauncherPrefs(
-            pinned = p[K.pinned]?.lines()?.mapNotNull(AppKey::decode) ?: d.pinned,
-            hidden = p[K.hidden]?.mapNotNull(AppKey::decode)?.toSet() ?: d.hidden,
-            renames = p[K.renames]?.mapNotNull { line ->
+            pinned = p.typed(K.pinned)?.lines()?.mapNotNull(AppKey::decode) ?: d.pinned,
+            hidden = p.typed(K.hidden)?.mapNotNull(AppKey::decode)?.toSet() ?: d.hidden,
+            renames = p.typed(K.renames)?.mapNotNull { line ->
                 val tab = line.indexOf('\t')
                 if (tab < 0) null else AppKey.decode(line.substring(0, tab))?.let { it to line.substring(tab + 1) }
             }?.toMap() ?: d.renames,
-            showClock = p[K.showClock] ?: d.showClock,
-            showDate = p[K.showDate] ?: d.showDate,
-            showLog = p[K.showLog] ?: d.showLog,
-            entryStyle = enumOr(p[K.entryStyle], d.entryStyle),
-            hAlign = enumOr(p[K.hAlign], d.hAlign),
-            vAlign = enumOr(p[K.vAlign], d.vAlign),
-            swipeLeft = Gesture.decode(p[K.swipeLeft]),
-            swipeRight = Gesture.decode(p[K.swipeRight]),
-            doubleTapLock = p[K.doubleTapLock] ?: d.doubleTapLock,
-            autoKeyboard = p[K.autoKeyboard] ?: d.autoKeyboard,
-            autoLaunch = p[K.autoLaunch] ?: d.autoLaunch,
-            searchContacts = p[K.searchContacts] ?: d.searchContacts,
-            contactAction = enumOr(p[K.contactAction], d.contactAction),
-            hiddenContacts = p[K.hiddenContacts] ?: d.hiddenContacts,
-            webSearch = p[K.webSearch] ?: d.webSearch,
-            appShortcuts = p[K.appShortcuts] ?: d.appShortcuts,
-            sortByHistory = p[K.sortByHistory] ?: d.sortByHistory,
-            logRows = p[K.logRows]?.split(',')?.filter { it.isNotBlank() } ?: d.logRows,
-            logIntervalSec = (p[K.logInterval] ?: d.logIntervalSec).coerceIn(LauncherPrefs.INTERVALS.first(), LauncherPrefs.INTERVALS.last()),
-            showStream = p[K.showStream] ?: d.showStream,
-            streamTimestamps = p[K.streamTimestamps] ?: d.streamTimestamps,
-            showBanner = p[K.showBanner] ?: d.showBanner,
-            banner = LauncherPrefs.bannerFrom(p[K.banner]),
-            bannerAlign = enumOr(p[K.bannerAlign], d.bannerAlign),
-            lockMode = enumOr(p[K.lockMode], d.lockMode),
-            snapshotPrivate = p[K.snapshotPrivate] ?: d.snapshotPrivate,
-            oled = p[K.oled] ?: d.oled,
-            logLayout = enumOr(p[K.logLayout], d.logLayout),
-            feedNewestAtTop = p[K.feedTop] ?: d.feedNewestAtTop,
+            showClock = p.typed(K.showClock) ?: d.showClock,
+            showDate = p.typed(K.showDate) ?: d.showDate,
+            showLog = p.typed(K.showLog) ?: d.showLog,
+            entryStyle = enumOr(p.typed(K.entryStyle), d.entryStyle),
+            hAlign = enumOr(p.typed(K.hAlign), d.hAlign),
+            vAlign = enumOr(p.typed(K.vAlign), d.vAlign),
+            swipeLeft = Gesture.decode(p.typed(K.swipeLeft)),
+            swipeRight = Gesture.decode(p.typed(K.swipeRight)),
+            doubleTapLock = p.typed(K.doubleTapLock) ?: d.doubleTapLock,
+            autoKeyboard = p.typed(K.autoKeyboard) ?: d.autoKeyboard,
+            autoLaunch = p.typed(K.autoLaunch) ?: d.autoLaunch,
+            searchContacts = p.typed(K.searchContacts) ?: d.searchContacts,
+            contactAction = enumOr(p.typed(K.contactAction), d.contactAction),
+            hiddenContacts = hiddenContacts,
+            webSearch = p.typed(K.webSearch) ?: d.webSearch,
+            appShortcuts = p.typed(K.appShortcuts) ?: d.appShortcuts,
+            sortByHistory = p.typed(K.sortByHistory) ?: d.sortByHistory,
+            logRows = p.typed(K.logRows)?.split(',')?.filter { it.isNotBlank() } ?: d.logRows,
+            logIntervalSec = (p.typed(K.logInterval) ?: d.logIntervalSec).coerceIn(LauncherPrefs.INTERVALS.first(), LauncherPrefs.INTERVALS.last()),
+            showStream = p.typed(K.showStream) ?: d.showStream,
+            streamTimestamps = p.typed(K.streamTimestamps) ?: d.streamTimestamps,
+            showBanner = p.typed(K.showBanner) ?: d.showBanner,
+            banner = LauncherPrefs.bannerFrom(p.typed(K.banner)),
+            bannerAlign = enumOr(p.typed(K.bannerAlign), d.bannerAlign),
+            lockMode = enumOr(p.typed(K.lockMode), d.lockMode),
+            snapshotPrivate = p.typed(K.snapshotPrivate) ?: d.snapshotPrivate,
+            oled = p.typed(K.oled) ?: d.oled,
+            logLayout = enumOr(p.typed(K.logLayout), d.logLayout),
+            feedNewestAtTop = p.typed(K.feedTop) ?: d.feedNewestAtTop,
         )
     }
 
@@ -203,7 +266,6 @@ class SettingsStore(private val context: Context) {
         p[K.autoLaunch] = v.autoLaunch
         p[K.searchContacts] = v.searchContacts
         p[K.contactAction] = v.contactAction.name
-        if (v.hiddenContacts.isEmpty()) p.remove(K.hiddenContacts) else p[K.hiddenContacts] = v.hiddenContacts
         p[K.webSearch] = v.webSearch
         p[K.appShortcuts] = v.appShortcuts
         p[K.sortByHistory] = v.sortByHistory
@@ -227,7 +289,13 @@ class SettingsStore(private val context: Context) {
     companion object {
         const val HIDDEN_CONTACTS = "hidden_contacts"
 
-        /** Stay on this phone: contact ids are personal and mean nothing on another phone. */
+        /**
+         * Stay on this phone: contact ids are personal and mean nothing on another phone.
+         * They live in the "local_only" file; the name is still refused from a backup.
+         */
         val NOT_BACKED_UP = setOf(HIDDEN_CONTACTS)
+
+        /** Every key this version reads, by name, with its type name (see Backup.typeOf). */
+        val knownTypes: Map<String, String> get() = K.types
     }
 }

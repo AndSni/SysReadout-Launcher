@@ -78,8 +78,13 @@ object Fonts {
 
     private fun dir(context: Context) = File(context.filesDir, "fonts").apply { mkdirs() }
 
-    private fun userFile(context: Context, id: String): File? =
-        if (id.startsWith(USER_PREFIX)) File(dir(context), id.removePrefix(USER_PREFIX)) else null
+    /** Null for an id that isn't an imported font, or whose name could point outside files/fonts (a hand-made backup). */
+    private fun userFile(context: Context, id: String): File? {
+        if (!id.startsWith(USER_PREFIX)) return null
+        val name = id.removePrefix(USER_PREFIX)
+        if ('/' in name || Backup.fontName(name) != name) return null
+        return File(dir(context), name)
+    }
 
     fun imported(context: Context): List<FontOption> =
         dir(context).listFiles().orEmpty().sortedBy { it.name.lowercase() }.map {

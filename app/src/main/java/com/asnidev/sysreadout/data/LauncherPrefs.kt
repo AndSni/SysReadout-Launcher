@@ -56,7 +56,8 @@ data class LauncherPrefs(
     val contactAction: ContactAction = ContactAction.OPEN,
     /**
      * Contacts left out of drawer search, by Android's lookup key: an opaque id,
-     * no name or number. Not in backups (the keys mean nothing on another phone).
+     * no name or number. Not in backups, neither ours nor Android's (the keys mean
+     * nothing on another phone): SettingsStore keeps them in a file of their own.
      */
     val hiddenContacts: Set<String> = emptySet(),
     /** A search with no app or contact match offers to search Google for it (off until switched on). */

@@ -6,8 +6,9 @@ import org.json.JSONObject
 
 /**
  * A backup file: every saved setting (home, drawer, log, theme, presets,
- * monitor) plus imported fonts, as one JSON document the user saves wherever
- * they like. Nothing else is in it: no contacts, no log data, no crash report.
+ * monitor), the drawer's launch history and imported fonts, as one JSON
+ * document the user saves wherever they like. Nothing else is in it: no
+ * contacts, no log data, no crash report.
  *
  * Settings are stored by DataStore key with their type, so keys added in
  * later versions round-trip without this file knowing about them.
@@ -20,16 +21,13 @@ data class Backup(
     fun toJson(encode: (ByteArray) -> String = ::base64): String {
         val s = JSONObject()
         settings.toSortedMap().forEach { (key, value) ->
-            val entry = when (value) {
-                is Boolean -> JSONObject().put("t", "bool").put("v", value)
-                is Int -> JSONObject().put("t", "int").put("v", value)
-                is Long -> JSONObject().put("t", "long").put("v", value)
-                is Float -> JSONObject().put("t", "float").put("v", value.toDouble())
-                is String -> JSONObject().put("t", "string").put("v", value)
-                is Set<*> -> JSONObject().put("t", "strings").put("v", JSONArray(value.map { it.toString() }.sorted()))
-                else -> null
+            val type = typeOf(value) ?: return@forEach
+            val v: Any = when (value) {
+                is Float -> value.toDouble()
+                is Set<*> -> JSONArray(value.map { it.toString() }.sorted())
+                else -> value
             }
-            entry?.let { s.put(key, it) }
+            s.put(key, JSONObject().put("t", type).put("v", v))
         }
         val f = JSONObject()
         fonts.toSortedMap().forEach { (name, bytes) -> f.put(name, encode(bytes)) }
@@ -62,6 +60,29 @@ data class Backup(
                 it.isNotEmpty() && (it.endsWith(".ttf", true) || it.endsWith(".otf", true))
             }
         }
+
+        /** The type name a setting value has in a backup file ("bool", "int", ...), or null for one it can't hold. */
+        fun typeOf(value: Any): String? = when (value) {
+            is Boolean -> "bool"
+            is Int -> "int"
+            is Long -> "long"
+            is Float -> "float"
+            is String -> "string"
+            is Set<*> -> "strings"
+            else -> null
+        }
+
+        /**
+         * The settings from a backup that may be written: a key this version knows
+         * (in [known], name to type name) only with a value of that type, since a
+         * wrong type would break reading every setting. Keys it doesn't know (from a
+         * newer version) are kept as they are; keys in [local] never come from a backup.
+         */
+        fun restorable(settings: Map<String, Any>, known: Map<String, String>, local: Set<String>): Map<String, Any> =
+            settings.filter { (name, value) ->
+                val type = typeOf(value)
+                name !in local && type != null && (known[name] ?: type) == type
+            }
 
         fun fromJson(text: String, decode: (String) -> ByteArray = ::unbase64): Backup {
             val root = try {
