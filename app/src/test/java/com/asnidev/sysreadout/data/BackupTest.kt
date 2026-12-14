@@ -177,4 +177,16 @@ class BackupTest {
         assertEquals("strings", types["hidden"])
         assertNull(types[SettingsStore.HIDDEN_CONTACTS]) // in the local-only file now
     }
+
+    @Test
+    fun restoreSwitchesRootAccessOff() {
+        val monitor = MonitorPrefs(shizuku = true, backend = ShellBackend.ROOT).toJson()
+        val known = mapOf(Backup.MONITOR_KEY to "string", "show_clock" to "bool")
+        val out = Backup.restorable(mapOf(Backup.MONITOR_KEY to monitor, "show_clock" to true), known, emptySet())
+        assertEquals(false, MonitorPrefs.fromJson(out[Backup.MONITOR_KEY] as String).shizuku)
+        assertEquals(true, out["show_clock"])
+        // Shizuku as the method is restored as it was.
+        val shizuku = MonitorPrefs(shizuku = true).toJson()
+        assertEquals(shizuku, Backup.restorable(mapOf(Backup.MONITOR_KEY to shizuku), known, emptySet())[Backup.MONITOR_KEY])
+    }
 }

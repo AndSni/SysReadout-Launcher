@@ -23,7 +23,7 @@ object ShellProtocol {
  * shell user, so it refuses anything else even though only SysReadout can
  * reach it: no setting, backup or intent extra can ever become a shell command.
  * Both ShellService and DirectShell check it before they run anything.
- * Keep in step with the callers in LogEngine and ShizukuSetup (see ShellPolicyTest).
+ * Keep in step with the callers in LogEngine and ShellSetup (see ShellPolicyTest).
  */
 object ShellPolicy {
     private const val PKG = "[A-Za-z0-9_.]+"

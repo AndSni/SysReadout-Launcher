@@ -42,27 +42,27 @@ class ShizukuStateTest {
     }
 }
 
-class ShizukuSetupTest {
+class ShellSetupTest {
 
     private val lock = "com.sysreadout.app/com.asnidev.sysreadout.system.LockService"
 
     @Test
     fun addsToAnEmptyList() {
-        assertEquals(lock, ShizukuSetup.withService(null, lock))
-        assertEquals(lock, ShizukuSetup.withService("null", lock))
-        assertEquals(lock, ShizukuSetup.withService("  \n", lock))
+        assertEquals(lock, ShellSetup.withService(null, lock))
+        assertEquals(lock, ShellSetup.withService("null", lock))
+        assertEquals(lock, ShellSetup.withService("  \n", lock))
     }
 
     @Test
     fun keepsOtherServices() {
         val other = "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
-        assertEquals("$other:$lock", ShizukuSetup.withService("$other\n", lock))
+        assertEquals("$other:$lock", ShellSetup.withService("$other\n", lock))
     }
 
     @Test
     fun doesNotAddTwice() {
         val other = "a.b/a.b.C"
-        assertEquals("$other:$lock", ShizukuSetup.withService("$other:$lock", lock))
-        assertEquals("$other:$lock", ShizukuSetup.withService("$other::$lock:", lock))
+        assertEquals("$other:$lock", ShellSetup.withService("$other:$lock", lock))
+        assertEquals("$other:$lock", ShellSetup.withService("$other::$lock:", lock))
     }
 }

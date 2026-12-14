@@ -70,7 +70,7 @@ Long-press an empty part of the home screen. The header (`sysreadout --config �
 
 - **screens › appearance**: presets, colours, fonts, CRT effects ([section 7](#7-appearance)).
 - **screens › log**: banner, rows, system monitor, stream ([sections 5](#5-the-log) and [6](#6-the-system-monitor)).
-- **screens › shizuku**: the optional deeper monitor, with a guided setup ([section 6](#shizuku)).
+- **screens › shell access**: the optional deeper monitor through Shizuku or root, with a guided setup ([section 6](#shell-access-shizuku-or-root)).
 - **home**: clock, date, log background on/off, entry style, horizontal alignment, vertical position.
 - **lock screen**: [section 8](#8-lock-screen).
 - **drawer**, **gestures**, **hidden apps**, **about & licenses**.
@@ -133,15 +133,15 @@ Rows that stay in place and update every few seconds. Under log › *pinned rows
 | `dev` | manufacturer, model, codename | — |  |
 | `self` | SysReadout's own process: pid, memory, threads | — |  |
 | `cpu` | online cores, current clock range, governor | — | yes |
-| `cores` | clock of every CPU core; with Shizuku, its load in percent | — |  |
-| `load` | load average and process count | Shizuku |  |
+| `cores` | clock of every CPU core; with shell access, its load in percent | — |  |
+| `load` | load average and process count | shell access |  |
 | `soc` | chipset and CPU architecture | — | yes |
 | `gpu` | GPU, OpenGL ES and Vulkan versions | — |  |
 | `mem` | available / total RAM, low-memory flag | — | yes |
 | `vm` | memory detail: cached, active, dirty, slab | — |  |
 | `swap` | swap (usually zram) in use | — | yes |
 | `therm` | thermal status and throttling headroom | — | yes |
-| `temps` | every hardware temperature sensor: cpu, gpu, skin… | Shizuku |  |
+| `temps` | every hardware temperature sensor: cpu, gpu, skin… | shell access |  |
 | `bat` | level, charge state, temperature, health | — | yes |
 | `pwr` | voltage, current, watts, power source | — | yes |
 | `chg` | charge counter, estimated capacity, cycles, time to full | — |  |
@@ -187,10 +187,10 @@ The scrolling part at the bottom: events, newest at the bottom. Timestamps are o
 |---|---|
 | `net` `power` `bat` `therm` `mem` `pkg` | network changes, charger plugged/unplugged, battery every 5%, thermal status, low memory, apps installed/removed |
 | `fg` `svc` `scrn` `lock` | app switches, foreground services starting/stopping, screen on/off and unlocks (usage access) |
-| `proc` `conn` `logE` `logW` | app processes starting/exiting, new connections, system errors and optionally warnings from logcat (Shizuku) |
+| `proc` `conn` `logE` `logW` | app processes starting/exiting, new connections, system errors and optionally warnings from logcat (shell access) |
 | `dns` | which app looked up which server name (DNS monitor) |
 | `ntf` | which app posted a notification; its title only if you turn *show titles* on (notification access) |
-| `shizk` `err` `tip` | Shizuku connecting or going away; a part of the monitor that stopped after an error, and when it retries; a one-time tip |
+| `shell` `err` `tip` | shell access (Shizuku or root) connecting or going away; a part of the monitor that stopped after an error, and when it retries; a one-time tip |
 
 Events that happen while another app is open are collected the next time you return home, with their original times.
 
@@ -202,9 +202,9 @@ Android lets a normal app see only its own processes, so the deeper parts of the
 
 Settings › log › system monitor › *usage access*. Unlocks: screen-time and traffic-per-app tables, the `today` and `month` rows, and the app-switch/service/screen events.
 
-### Shizuku
+### Shell access: Shizuku or root
 
-[Shizuku](https://shizuku.rikka.app/) is a free app that lends SysReadout the access of `adb shell`, only while you allow it. It is optional and off until you switch it on under **settings › shizuku**; everything else in SysReadout works without it. With it, the log also shows:
+Shell access is optional and off until you switch it on (*use shell access*) under **settings › shell access**; everything else in SysReadout works without it. *method* chooses where it comes from: **shizuku** (any phone, below) or **root** (rooted phones, [see Root](#root)). Only the chosen one runs. With it, the log also shows:
 
 - **processes** sorted by CPU or memory (`top`), with real app names
 - **connections**: every open TCP/UDP connection per app, with the server's name
@@ -213,18 +213,30 @@ Settings › log › system monitor › *usage access*. Unlocks: screen-time and
 - rows: **load** average, **cores** (load per core instead of clocks), **temps** (every hardware temperature sensor)
 - stream: process start/exit, new connections, system errors
 
-**Setting it up.** Settings › shizuku shows a live checklist, *installed › running › allowed › connected*, with a button for the next step:
+#### Shizuku
+
+[Shizuku](https://shizuku.rikka.app/) is a free app that lends SysReadout the access of `adb shell`, only while you allow it.
+
+**Setting it up.** Settings › shell access (method *shizuku*) shows a live checklist, *installed › running › allowed › connected*, with a button for the next step:
 
 1. Install Shizuku (from GitHub, IzzyOnDroid or Google Play).
 2. Start it. On Android 11 and newer no computer is needed: turn on developer options (Settings › About phone › tap *Build number* 7 times), connect to Wi-Fi and switch on *Wireless debugging*. In Shizuku tap *Pairing*, then in Wireless debugging tap *Pair device with pairing code* and type the code into Shizuku's notification. Pairing is done once; after that tap *Start*. On Android 10 and older Shizuku is started from a computer with `adb`. On a rooted phone Shizuku starts itself, or use Sui instead.
 3. Allow SysReadout when Shizuku asks (*allow all the time*).
 4. SysReadout connects by itself.
 
-**After a reboot.** Without root, Android stops Shizuku at every reboot. On Android 13 and newer, switch on *Start on boot* in Shizuku's settings: it restarts itself over wireless debugging whenever the phone is on a Wi-Fi where you chose *Always allow on this network*. SysReadout notices when Shizuku comes back and reconnects. While Shizuku is away, one `shizk` row in the log says why instead of the tables.
+**After a reboot.** Without root, Android stops Shizuku at every reboot. On Android 13 and newer, switch on *Start on boot* in Shizuku's settings: it restarts itself over wireless debugging whenever the phone is on a Wi-Fi where you chose *Always allow on this network*. SysReadout notices when Shizuku comes back and reconnects. While Shizuku is away, one `shell` row in the log says why instead of the tables.
 
 **One-tap setup.** Once Shizuku is connected, *set up access with shizuku* can switch on SysReadout's other access for you: usage access, notification access and the double-tap lock service, the same switches you would flip in Android's settings. It lists what it will change and does nothing until you tap *switch on*. Those grants stay after Shizuku stops.
 
-**If it misbehaves.** SysReadout never lets Shizuku hold up the home screen: every call is time-limited, a failed read keeps the last values instead of reporting everything gone, and a helper that keeps failing is left alone for a while (the `shizk` row says so) before SysReadout tries again. Switching *use shizuku* off stops all of it.
+**If it misbehaves.** SysReadout never lets Shizuku hold up the home screen: every call is time-limited, a failed read keeps the last values instead of reporting everything gone, and a helper that keeps failing is left alone for a while (the `shell` row says so) before SysReadout tries again. Switching *use shell access* off stops all of it.
+
+#### Root
+
+On a rooted phone (Magisk, KernelSU and the like) choose *root* as the method. SysReadout asks for root once: allow it when your root manager asks (it waits up to 15 seconds for your answer). Settings › shell access then shows *root found › access granted › connected*, with *check root* to ask again.
+
+Root grants SysReadout superuser rights, but the app uses them only for the same fixed list of read-only commands as with Shizuku (`top`, `dumpsys`, `logcat`, a few `/proc` files) and the one-tap setup commands; anything else is refused before it reaches the shell. It keeps one root shell open while connected, so the root manager isn't asked again for every command. Reverse DNS lookups of connection addresses are then made by the app itself.
+
+If there is no `su`, the row says *su not found*; if the root manager refuses, *root was refused*. SysReadout then does not ask again by itself: tap *check root*, or switch *use shell access* or the method off and on again. If root commands keep failing after access was granted, it waits (30 seconds, doubling up to 5 minutes) and tries again. Root is only used once you chose it on this phone (the method, *use shell access* or *check root* on this page): settings restored from a backup file come back with shell access switched off, and settings that Android's own backup or device transfer brings over show *root not allowed here yet* until you tap *check root*. *One-tap setup* works with root too (*set up access with root*).
 
 Server names come from reverse DNS by default (*hostnames (reverse dns)*), which often gives provider names such as `…1e100.net` (Google). The DNS monitor gives the names apps actually asked for.
 
@@ -232,7 +244,7 @@ Server names come from reverse DNS by default (*hostnames (reverse dns)*), which
 
 Settings › log › *dns monitor*. It shows which app looks up which server (`Gmail → imap.gmail.com`), and gives the connections table real host names.
 
-How it works: SysReadout starts a VPN that carries **only DNS**. Android sends apps' lookups to a resolver address inside it; each lookup is noted (app, name, returned addresses) and passed on unchanged to your network's normal DNS server. If the network names no DNS server (offline), the lookup goes unanswered, as it would without the monitor; there is no public fallback resolver. No other traffic goes through it, and nothing is sent anywhere else. The only other user of the internet permission is the optional reverse DNS lookup of connection addresses (*hostnames*), and only when Shizuku can't start SysReadout's helper; otherwise the helper makes those lookups.
+How it works: SysReadout starts a VPN that carries **only DNS**. Android sends apps' lookups to a resolver address inside it; each lookup is noted (app, name, returned addresses) and passed on unchanged to your network's normal DNS server. If the network names no DNS server (offline), the lookup goes unanswered, as it would without the monitor; there is no public fallback resolver. No other traffic goes through it, and nothing is sent anywhere else. The only other user of the internet permission is the optional reverse DNS lookup of connection addresses (*hostnames*), and only when Shizuku can't start SysReadout's helper or root is the method; otherwise the helper makes those lookups.
 
 Limits:
 
@@ -287,10 +299,11 @@ The *battery drain per app* table (Shizuku) shows SysReadout's own share too.
 | Symptom | Fix |
 |---|---|
 | A row shows `needs … permission` | Tap the row in settings › log to switch it on again and allow the permission, or grant it in Android's app settings. |
-| Monitor tables are missing | They appear only when their source is available: check *usage access* and *shizuku* under settings › log › system monitor. |
-| `shizk  not running` after a reboot | Start Shizuku again in its app, or let it start on boot (settings › shizuku › *after a reboot*). |
-| The home screen says *safe mode after repeated crashes* | SysReadout crashed twice right after starting, so it came back without the log, Shizuku, the DNS monitor and your look. Tap the note to switch them back on. The crash report is under settings › about, to copy or share with a bug report. |
-| Accessibility or notification access is greyed out (*restricted setting*) | Android 13+ blocks these for apps installed from a downloaded APK. In SysReadout's app info, open the ⋮ menu › *Allow restricted settings*, or use *set up access with shizuku*. |
+| Monitor tables are missing | They appear only when their source is available: check *usage access* and *shell access* under settings › log › system monitor. |
+| `shell  not running` after a reboot | Start Shizuku again in its app, or let it start on boot (settings › shell access › *after a reboot*). |
+| `shell  root was refused` | Allow SysReadout in your root manager, then tap *check root* under settings › shell access. |
+| The home screen says *safe mode after repeated crashes* | SysReadout crashed twice right after starting, so it came back without the log, shell access, the DNS monitor and your look. Tap the note to switch them back on. The crash report is under settings › about, to copy or share with a bug report. |
+| Accessibility or notification access is greyed out (*restricted setting*) | Android 13+ blocks these for apps installed from a downloaded APK. In SysReadout's app info, open the ⋮ menu › *Allow restricted settings*, or use *set up access with shizuku* (or *with root*). |
 | The DNS monitor switches itself off | Another VPN took over, or Private DNS is set to a provider. |
 | `wifi` shows no network name | The `ssid` row needs the location permission *and* location switched on. |
 | Lock-screen snapshot doesn't show | Some phones override lock-screen wallpapers in their own theme settings; set the lock screen there to use the wallpaper. |
@@ -299,4 +312,4 @@ The *battery drain per app* table (Shizuku) shows SysReadout's own share too.
 
 ## 11. Privacy
 
-SysReadout collects nothing and sends nothing: no ads, analytics or tracking. Everything it shows is read on the phone and kept in memory while the home screen is visible. The only network use is the optional DNS monitor, which passes your apps' own lookups to your normal DNS server, and optional reverse-DNS lookups of connection addresses (made by Shizuku's helper process, or by SysReadout itself when Shizuku can't start the helper). If SysReadout crashes, the crash report stays on the phone (settings › about) until you share or delete it.
+SysReadout collects nothing and sends nothing: no ads, analytics or tracking. Everything it shows is read on the phone and kept in memory while the home screen is visible. The only network use is the optional DNS monitor, which passes your apps' own lookups to your normal DNS server, and optional reverse-DNS lookups of connection addresses (made by Shizuku's helper process, or by SysReadout itself when Shizuku can't start the helper or root is the method). If SysReadout crashes, the crash report stays on the phone (settings › about) until you share or delete it.

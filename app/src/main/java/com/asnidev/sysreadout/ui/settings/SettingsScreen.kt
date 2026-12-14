@@ -69,11 +69,11 @@ sealed interface Page {
     data class Element(val element: StyleElement) : Page { override val title get() = element.title }
     data object About : Page { override val title = "about" }
     data object Crt : Page { override val title = "crt effects" }
-    data object Shizuku : Page { override val title = "shizuku" }
+    data object Shizuku : Page { override val title = "shell access" }
 
     companion object {
         /** Top-level pages by name, for `--es page <name>`. */
-        fun byName(name: String): Page? = listOf(Log, Appearance, About, Crt, Shizuku)
+        fun byName(name: String): Page? = if (name.equals("shizuku", ignoreCase = true)) Shizuku else listOf(Log, Appearance, About, Crt, Shizuku)
             .firstOrNull { it.title.substringBefore(' ') == name.lowercase() }
     }
 }
@@ -128,7 +128,7 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     val prefs by vm.prefs.collectAsState()
     val apps by vm.apps.collectAsState()
     val monitor by vm.monitor.collectAsState()
-    val shizuku by vm.shizuku.state.collectAsState()
+    val shell by vm.shell.state.collectAsState()
     val safe by vm.safeMode.collectAsState()
     var picking by remember { mutableStateOf<Picking?>(null) }
 
@@ -145,7 +145,7 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     if (safe) {
         Section("safe mode")
         Note(
-            "sysreadout crashed twice right after starting, so the log, the system monitor, shizuku, " +
+            "sysreadout crashed twice right after starting, so the log, the system monitor, shell access, " +
                 "the dns monitor and your look are paused. the crash report is under about.",
         )
         Link("resume", "switch everything back on ›") { vm.leaveSafeMode() }
@@ -159,7 +159,7 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     Section("screens")
     Link("appearance", "fonts · colours · presets ›") { open(Page.Appearance) }
     Link("log", "${prefs.logRows.size} rows ›") { open(Page.Log) }
-    Link("shizuku", (if (monitor.shizuku) shizuku.label else "off · optional") + " ›") { open(Page.Shizuku) }
+    Link("shell access", shellSummary(monitor, shell) + " ›") { open(Page.Shizuku) }
 
     Section("home")
     Toggle("clock", prefs.showClock) { v -> vm.update { it.copy(showClock = v) } }

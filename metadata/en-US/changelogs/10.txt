@@ -1,0 +1,1 @@
+New: root as a second way to get shell access, for rooted phones (settings › shell access › method: shizuku or root). With root, SysReadout asks your root manager once and runs only the same fixed list of read-only commands as with Shizuku, plus the one-tap setup. Shizuku works as before. The settings page "shizuku" is now "shell access", and the log tag "shizk" is now "shell".

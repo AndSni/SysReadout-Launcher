@@ -38,6 +38,7 @@ import com.asnidev.sysreadout.data.MonitorPrefs
 import com.asnidev.sysreadout.data.Preset
 import com.asnidev.sysreadout.data.Presets
 import com.asnidev.sysreadout.data.SettingsStore
+import com.asnidev.sysreadout.data.ShellBackend
 import com.asnidev.sysreadout.data.StyleElement
 import com.asnidev.sysreadout.data.Theme
 import com.asnidev.sysreadout.log.LogEngine
@@ -46,8 +47,12 @@ import com.asnidev.sysreadout.monitor.DnsLog
 import com.asnidev.sysreadout.monitor.DnsVpnService
 import com.asnidev.sysreadout.monitor.NotifLog
 import com.asnidev.sysreadout.monitor.SetupItem
+import com.asnidev.sysreadout.monitor.RootBridge
+import com.asnidev.sysreadout.monitor.RootConsent
+import com.asnidev.sysreadout.monitor.ShellConsent
+import com.asnidev.sysreadout.monitor.ShellSwitch
 import com.asnidev.sysreadout.monitor.ShizukuBridge
-import com.asnidev.sysreadout.monitor.ShizukuSetup
+import com.asnidev.sysreadout.monitor.ShellSetup
 import com.asnidev.sysreadout.system.CrashGuard
 import com.asnidev.sysreadout.system.Torch
 import com.asnidev.sysreadout.system.SystemActions
@@ -158,9 +163,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Completed once the saved settings have reached [prefs] and [monitor] (they start as defaults). */
     private val settingsLoaded = CompletableDeferred<Unit>()
 
-    val shizuku = ShizukuBridge(app)
+    /** Shell access through Shizuku or root, whichever the settings choose. */
+    val shell = ShellSwitch(ShizukuBridge(app), RootBridge())
+    /** Root runs only once the user chose it on this phone; restored settings alone never start su. */
+    val rootConsent = RootConsent(app)
     val engine = LogEngine(
-        app, prefs, monitor, apps, shizuku,
+        app, prefs, monitor, apps, shell,
         onShizukuTip = { updateMonitor { it.copy(shizukuTip = true) } },
         awaitSettings = { settingsLoaded.await() },
     )
@@ -219,15 +227,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                     monitor.first { it == homePreview.value.applyTo(m) }
                     prefs.first { it == homePreview.value.applyTo(p, repo.apps.value) }
                 }
-                // Before the log starts, so its first line already knows whether Shizuku is on.
-                shizuku.setEnabled(monitor.value.shizuku && !safeMode.value)
+                rootConsent.load()
+                // Before the log starts, so its first line already knows whether shell access is on.
+                configureShell(monitor.value, safeMode.value, rootConsent.given.value)
             } finally {
                 settingsLoaded.complete(Unit)
             }
-            // Shizuku runs only while the user wants it, and never in safe mode.
-            combine(monitor, safeMode) { m, safe -> m.shizuku && !safe }
+            // Shell access runs only while the user wants it, never in safe mode, and root only
+            // with this phone's consent.
+            combine(monitor, safeMode, rootConsent.given) { m, safe, consent ->
+                Triple(m.backend, ShellConsent.runs(m, safe, consent), ShellConsent.waiting(m, safe, consent))
+            }
                 .distinctUntilChanged()
-                .collect { shizuku.setEnabled(it) }
+                .collect { (backend, on, waiting) -> shell.configure(backend, on, waiting) }
         }
         restoreDnsMonitor()
         scope.launch {
@@ -321,13 +333,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Switches [items] on through Shizuku's shell and reports, per item, whether
+     * Switches [items] on through shell access and reports, per item, whether
      * it's really on afterwards (Android binds the services a moment later).
      */
-    suspend fun setUpWithShizuku(items: Set<SetupItem>): Map<SetupItem, Boolean> {
+    suspend fun setUpWithShell(items: Set<SetupItem>): Map<SetupItem, Boolean> {
         val app = getApplication<Application>()
         val user = android.os.Process.myUid() / 100_000
-        val ran = items.associateWith { ShizukuSetup.apply(it, shizuku, app.packageName, user) }
+        val ran = items.associateWith { ShellSetup.apply(it, shell, app.packageName, user) }
         for (i in 0 until 20) {
             if (items.all { ran[it] != true || isGranted(it) }) break
             delay(250)
@@ -467,6 +479,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (from == to) it else it.copy(logRows = list.apply { add(to, removeAt(from)) })
     }
 
+    private fun configureShell(m: MonitorPrefs, safe: Boolean, consent: Boolean) =
+        shell.configure(m.backend, ShellConsent.runs(m, safe, consent), ShellConsent.waiting(m, safe, consent))
+
+    /** The user picked the shell access method on its page: root gives this phone's consent, shizuku takes it back. */
+    fun chooseShellMethod(backend: ShellBackend) {
+        rootConsent.set(ShellConsent.afterMethod(backend))
+        updateMonitor { it.copy(backend = backend) }
+    }
+
+    /** The user switched shell access on or off on its page. */
+    fun setShellAccess(on: Boolean) {
+        rootConsent.set(ShellConsent.afterToggle(on, monitor.value.backend))
+        updateMonitor { it.copy(shizuku = on) }
+    }
+
+    /** The user tapped "check root" or "retry": allows root on this phone and asks for it now. */
+    fun checkRoot() {
+        if (rootConsent.given.value) shell.root.check() else rootConsent.set(true) // switching on asks
+    }
+
     fun updateMonitor(transform: (MonitorPrefs) -> MonitorPrefs) {
         scope.launch { store.updateMonitor(transform) }
     }
@@ -508,7 +540,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         repo.close()
         contacts.close()
         shortcuts.close()
-        shizuku.close()
+        shell.close()
     }
 
     private companion object {

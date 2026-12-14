@@ -24,7 +24,7 @@ enum class ProbeGroup(val title: String) {
 enum class Access(val tag: String, val permissions: List<String> = emptyList()) {
     NONE(""),
     USAGE("usage access"),
-    SHIZUKU("shizuku"),
+    SHIZUKU("shell access"),
     NOTIFICATIONS("notification access"),
     LOCATION("location", listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)),
     PHONE("phone", listOf(Manifest.permission.READ_PHONE_STATE)),
@@ -66,7 +66,7 @@ object ProbeCatalog {
         ProbeInfo("dev", ProbeGroup.SYSTEM, "manufacturer, model, codename"),
         ProbeInfo("self", ProbeGroup.SYSTEM, "SysReadout's own process: pid, memory, threads"),
         ProbeInfo("cpu", ProbeGroup.COMPUTE, "online cores, current clock range, governor", true),
-        ProbeInfo("cores", ProbeGroup.COMPUTE, "clock of every CPU core; with shizuku, its load in percent"),
+        ProbeInfo("cores", ProbeGroup.COMPUTE, "clock of every CPU core; with shell access, its load in percent"),
         ProbeInfo("load", ProbeGroup.COMPUTE, "load average and process count", needs = Access.SHIZUKU),
         ProbeInfo("soc", ProbeGroup.COMPUTE, "chipset and CPU architecture", true),
         ProbeInfo("gpu", ProbeGroup.COMPUTE, "GPU, OpenGL ES and Vulkan versions"),

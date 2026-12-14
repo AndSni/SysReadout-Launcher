@@ -82,6 +82,9 @@ data class Backup(
             settings.filter { (name, value) ->
                 val type = typeOf(value)
                 name !in local && type != null && (known[name] ?: type) == type
+            }.mapValues { (name, value) ->
+                // Root as the method comes back switched off: a backup never starts su by itself.
+                if (name == MONITOR_KEY && value is String) MonitorPrefs.restorable(value) else value
             }
 
         /**
@@ -90,6 +93,9 @@ data class Backup(
          */
         fun skipped(settings: Map<String, Any>, known: Map<String, String>, local: Set<String>): Int =
             settings.count { (name, _) -> name !in local } - restorable(settings, known, local).size
+
+        /** The settings key that holds [MonitorPrefs] as JSON. */
+        const val MONITOR_KEY = "monitor"
 
         fun fromJson(text: String, decode: (String) -> ByteArray = ::unbase64): Backup {
             val root = try {
