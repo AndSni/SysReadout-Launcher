@@ -137,7 +137,7 @@ fun Swatch(color: Long, sizeDp: Int, modifier: Modifier = Modifier, selected: Bo
 }
 
 @Composable
-fun Header(path: List<String>, onBack: (() -> Unit)?) {
+fun Header(path: List<String>, onBack: (() -> Unit)?, closes: Boolean = false) {
     Column(Modifier.padding(bottom = 4.dp)) {
         Text(
             "sysreadout --config" + path.joinToString("") { " › $it" },
@@ -145,6 +145,6 @@ fun Header(path: List<String>, onBack: (() -> Unit)?) {
             color = Palette.log,
             modifier = if (onBack != null) Modifier.clickable(onClick = onBack) else Modifier,
         )
-        if (onBack != null) Note("tap here or press back to go up")
+        if (onBack != null) Note(if (closes) "tap here or press back to close" else "tap here or press back to go up")
     }
 }

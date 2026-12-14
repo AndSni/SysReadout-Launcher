@@ -85,6 +85,7 @@ class LogEngine(
     private val stream = ArrayDeque<StreamLine>()
     private var banner = emptyList<String>()
     private var pinned = emptyList<String>()
+    private var pinnedKeys = emptyList<String>() // one feed key for each row in [pinned]
     private var procTable: LogTable? = null
     private var connTable: LogTable? = null
     private var wakeTable: LogTable? = null
@@ -204,9 +205,19 @@ class LogEngine(
     suspend fun freshFrame(): LogFrame = withContext(serial) {
         val p = prefs.value
         banner = if (p.showBanner) BannerText.render(p.banner, context) else emptyList()
-        pinned = listOfNotNull(shizukuRow()) + reader.sample(activeRows)
+        samplePinned(activeRows)
         publish()
         _frame.value
+    }
+
+    private fun samplePinned(rows: List<String>) {
+        val head = shizukuRow()
+        val sampled = reader.sampleKeyed(rows)
+        pinned = listOfNotNull(head) + sampled.map { it.second }
+        // A key twice (a hand-edited list with the same blank id twice) would merge two rows in the feed.
+        val seen = HashSet<String>()
+        pinnedKeys = (listOfNotNull(head?.let { "shizk" }) + sampled.map { it.first })
+            .mapIndexed { i, key -> if (seen.add(key)) key else "$key#$i" }
     }
 
     /**
@@ -248,7 +259,7 @@ class LogEngine(
                 val rows = activeRows
                 reader.updateWatchers(rows)
                 banner = if (p.showBanner) BannerText.render(p.banner, context) else emptyList()
-                pinned = listOfNotNull(shizukuRow()) + reader.sample(rows)
+                samplePinned(rows)
                 if (monitor.value.evSystem) systemEvents(reader.state())
                 publish()
                 delay(p.logIntervalSec * 1000L)
@@ -751,7 +762,7 @@ class LogEngine(
         }
         // Everything with a live value, in reading order.
         val live = LinkedHashMap<String, String>()
-        pinned.forEach { row -> live["row:" + row.substringBefore(' ')] = row }
+        pinned.forEachIndexed { i, row -> live["row:" + pinnedKeys[i]] = row }
         tables.forEach { t -> t.items.forEach { live[it.key] = it.text } }
         feed.update(live, stream, feedTopOverride ?: prefs.value.feedNewestAtTop, feedCapacity, prefs.value.showStream)
     }

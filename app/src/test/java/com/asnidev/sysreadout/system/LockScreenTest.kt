@@ -61,6 +61,18 @@ class LockScreenTest {
     }
 
     @Test
+    fun blankRowsAreKeptInPlace() {
+        val blank = ProbeCatalog.BLANK_LINE
+        val frame = LogFrame(pinned = listOf(row("time"), blank, row("gps"), blank, row("mem")))
+        assertEquals(listOf(row("time"), blank, blank, row("mem")), LockScreen.privateOnly(frame).pinned)
+    }
+
+    @Test
+    fun blankIdsAreNotCatalogIds() {
+        assertTrue(ProbeCatalog.all.none { ProbeCatalog.isBlank(it.id) })
+    }
+
+    @Test
     fun tablesStreamAndFeedAreDropped() {
         val frame = LogFrame(
             tables = listOf(LogTable("apps", "", listOf("x"))),

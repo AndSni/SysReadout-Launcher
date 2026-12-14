@@ -25,7 +25,7 @@ From a full CRT terminal to a plain list of apps: every look, the log and each e
 - Safe mode: should it ever crash twice right after starting, it comes back as a plain launcher until you resume, with the crash report under settings › about.
 
 **Readout**
-- 52 optional status rows: CPU, memory, swap, thermal headroom, battery current and watts, network speed, Wi-Fi and mobile signal (spelled out, never drawn as bars), IP, storage, build properties, GPU, sensors, sunrise, moon phase and more. Choose and order them yourself.
+- 52 optional status rows: CPU, memory, swap, thermal headroom, battery current and watts, network speed, Wi-Fi and mobile signal (spelled out, never drawn as bars), IP, storage, build properties, GPU, sensors, sunrise, moon phase and more. Choose and order them yourself, with blank lines between them if you like.
 - An editable banner header with live placeholders (`{year}`, `{device}`, `{android}`…).
 - An event stream: network and power changes, installs, app switches, background services.
 - Two layouts: **classic** (rows, tables and stream in fixed places) or **feed**, one header-free list where new lines push older ones off the screen and lines already showing update in place.
@@ -41,6 +41,7 @@ From a full CRT terminal to a plain list of apps: every look, the log and each e
 - 12 presets (including green-phosphor and amber DOS terminals, synthwave neon and an all-red night mode) plus your own.
 - 11 bundled fonts and your own .ttf/.otf, with size, weight, spacing, case and colour per element.
 - OLED black: pure black background over any theme.
+- Option to hide the status bar (a swipe from the top edge still shows it briefly) and to set the gap under the camera.
 - CRT effects: glow, scanlines, curvature, vignette, colour fringe, flicker, grain.
 - Lock screen: your own image, or a snapshot of the log redrawn whenever the screen turns off.
 

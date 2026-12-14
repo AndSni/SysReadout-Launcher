@@ -123,6 +123,8 @@ class SettingsStore(private val context: Context) {
         val lockMode = str(LOCK_MODE)
         val snapshotPrivate = bool(SNAPSHOT_PRIVATE)
         val oled = bool("oled")
+        val hideStatusBar = bool("hide_status_bar")
+        val topGap = int("top_gap")
         val logLayout = str("log_layout")
         val feedTop = bool("feed_newest_at_top")
 
@@ -249,6 +251,8 @@ class SettingsStore(private val context: Context) {
             lockMode = enumOr(p.typed(K.lockMode), d.lockMode),
             snapshotPrivate = p.typed(K.snapshotPrivate) ?: d.snapshotPrivate,
             oled = p.typed(K.oled) ?: d.oled,
+            hideStatusBar = p.typed(K.hideStatusBar) ?: d.hideStatusBar,
+            topGapDp = (p.typed(K.topGap) ?: d.topGapDp).coerceIn(0, LauncherPrefs.MAX_TOP_GAP),
             logLayout = enumOr(p.typed(K.logLayout), d.logLayout),
             feedNewestAtTop = p.typed(K.feedTop) ?: d.feedNewestAtTop,
         )
@@ -284,6 +288,8 @@ class SettingsStore(private val context: Context) {
         p[K.lockMode] = v.lockMode.name
         p[K.snapshotPrivate] = v.snapshotPrivate
         p[K.oled] = v.oled
+        p[K.hideStatusBar] = v.hideStatusBar
+        p[K.topGap] = v.topGapDp.coerceIn(0, LauncherPrefs.MAX_TOP_GAP)
         p[K.logLayout] = v.logLayout.name
         p[K.feedTop] = v.feedNewestAtTop
     }

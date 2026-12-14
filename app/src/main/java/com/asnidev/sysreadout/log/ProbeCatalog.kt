@@ -112,5 +112,25 @@ object ProbeCatalog {
     )
 
     val byId = all.associateBy { it.id }
+
+    // Blank rows are the one row that can be in the list many times: "blank:1", "blank:2", ...
+    private val BLANK = Regex("blank:[0-9]{1,6}")
+
+    /** The text of a blank row on screen: not empty, so no layer drops it as a missing value. */
+    const val BLANK_LINE = " "
+
+    /** True for a stored blank-row id. Anything else after "blank:" (odd or hand-edited input) is not one. */
+    fun isBlank(id: String) = BLANK.matches(id)
+
+    /** A blank-row id that is not in [existing]. */
+    fun newBlankId(existing: Collection<String>): String =
+        generateSequence(1) { it + 1 }.map { "blank:$it" }.first { it !in existing }
+
+    /** The "available" list entry that adds a new blank row each time. Not a stored id. */
+    val blankEntry = ProbeInfo("blank", ProbeGroup.SYSTEM, "an empty line, to space the rows out")
+
+    /** The row for [id]: a catalog probe, or a blank row. Null for an id this version does not know. */
+    fun info(id: String): ProbeInfo? =
+        if (isBlank(id)) blankEntry.copy(id = id) else byId[id]
     val defaultIds = all.filter { it.defaultOn }.map { it.id }
 }

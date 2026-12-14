@@ -1,6 +1,7 @@
 package com.asnidev.sysreadout.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class LauncherPrefsTest {
@@ -20,5 +21,11 @@ class LauncherPrefsTest {
         val mine = "MY PHONE\n{date}"
         assertEquals(mine, LauncherPrefs.bannerFrom(mine))
         assertEquals("", LauncherPrefs.bannerFrom(""))
+    }
+
+    @Test
+    fun theStatusBarStaysVisibleByDefault() {
+        assertFalse(LauncherPrefs().hideStatusBar)
+        assertEquals(0, LauncherPrefs().topGapDp)
     }
 }

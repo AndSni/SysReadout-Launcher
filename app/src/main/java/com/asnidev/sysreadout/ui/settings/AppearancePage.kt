@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asnidev.sysreadout.LauncherViewModel
+import com.asnidev.sysreadout.data.LauncherPrefs
 import com.asnidev.sysreadout.data.LockMode
 import com.asnidev.sysreadout.data.Preset
 import com.asnidev.sysreadout.data.Presets
@@ -63,6 +64,13 @@ fun AppearancePage(vm: LauncherViewModel, open: (Page) -> Unit) {
         if (prefs.lockMode == LockMode.SNAPSHOT) vm.updateLockSnapshot()
     }
     Note("pure black background with any theme or preset: an oled screen leaves those pixels off, saving battery.")
+    Toggle("hide status bar", prefs.hideStatusBar) { v -> vm.update { it.copy(hideStatusBar = v) } }
+    Note("hides the clock and icons at the top. swipe down from the top edge to show them.")
+    Stepper(
+        "top gap", "${prefs.topGapDp}dp",
+        { vm.update { it.copy(topGapDp = (it.topGapDp - LauncherPrefs.TOP_GAP_STEP).coerceAtLeast(0)) } },
+    ) { vm.update { it.copy(topGapDp = (it.topGapDp + LauncherPrefs.TOP_GAP_STEP).coerceAtMost(LauncherPrefs.MAX_TOP_GAP)) } }
+    Note("extra space between the top edge or camera and the log, home screen and drawer. settings itself keeps its own spacing.")
     Link("crt effects", if (theme.crt.isOff) "off ›" else "on ›") { open(Page.Crt) }
 
     Section("colours")

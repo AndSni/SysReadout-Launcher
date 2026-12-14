@@ -20,7 +20,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -40,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.asnidev.sysreadout.LauncherViewModel
+import com.asnidev.sysreadout.Screen
 import com.asnidev.sysreadout.data.AppKey
 import com.asnidev.sysreadout.data.Backup
 import com.asnidev.sysreadout.data.ContactAction
@@ -54,6 +54,7 @@ import com.asnidev.sysreadout.system.SystemActions
 import com.asnidev.sysreadout.ui.AppPickerDialog
 import com.asnidev.sysreadout.ui.Palette
 import com.asnidev.sysreadout.ui.Type
+import com.asnidev.sysreadout.ui.safePadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,11 +97,15 @@ fun SettingsScreen(vm: LauncherViewModel) {
     // See-through over the live log, except in OLED black, where the log would light pixels behind it.
     val oled = vm.prefs.collectAsState().value.oled
     val panel = MaterialTheme.colorScheme.background.copy(alpha = if (oled) 1f else 0.94f)
-    Column(Modifier.fillMaxSize().background(panel).systemBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(panel).safePadding()) {
         // Each page gets its own scroll position.
         key(page) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
-                Header(stack.drop(1).map { it.title }, onBack = if (stack.size > 1) back else null)
+                Header(
+                    stack.drop(1).map { it.title },
+                    onBack = if (stack.size > 1) back else { { vm.screen = Screen.HOME } },
+                    closes = stack.size == 1,
+                )
                 when (page) {
                     Page.Root -> RootPage(vm, open)
                     Page.Log -> LogPage(vm, open)

@@ -1,0 +1,1 @@
+New: option to hide the status bar (settings › appearance; swipe from the top edge still shows it briefly). New: blank lines between pinned rows (settings › log › pinned rows, add as many as you like). New: adjustable top gap under the camera or screen edge (settings › appearance › top gap). Tapping the settings title closes settings.

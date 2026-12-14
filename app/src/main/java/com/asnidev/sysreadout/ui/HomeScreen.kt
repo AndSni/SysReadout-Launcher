@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -117,7 +116,7 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
                     total += amount
                 }
             }
-            .systemBarsPadding()
+            .safePadding(prefs.topGapDp.dp)
             .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = horizontal,
     ) {
