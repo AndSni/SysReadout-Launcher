@@ -30,7 +30,7 @@ import rikka.shizuku.Shizuku
 import rikka.sui.Sui
 import java.util.concurrent.atomic.AtomicInteger
 
-enum class ShizukuState(val label: String) {
+enum class ShizukuState(override val label: String) : AccessState {
     OFF("off"),
     NOT_INSTALLED("not installed"),
     NOT_RUNNING("installed, not running"),
@@ -39,6 +39,8 @@ enum class ShizukuState(val label: String) {
     CONNECTING("connecting…"),
     FAILING("helper keeps failing, retrying"),
     READY("connected");
+
+    override val isReady: Boolean get() = this == READY
 
     companion object {
         /** The state from what was just observed. [running] means Shizuku's (or Sui's) binder answers. */
@@ -76,13 +78,13 @@ enum class ShizukuState(val label: String) {
  * [setEnabled] no Shizuku code runs at all.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ShizukuBridge(private val context: Context) {
+class ShizukuBridge(private val context: Context) : ShellAccess {
 
     private val _state = MutableStateFlow(ShizukuState.OFF)
-    val state: StateFlow<ShizukuState> = _state
+    override val state: StateFlow<ShizukuState> = _state
 
     /** True when the binder comes from Sui (root) rather than the Shizuku app. */
-    @Volatile var isSui = false
+    @Volatile override var isSui = false
         private set
 
     @Volatile private var enabled = false
@@ -140,7 +142,7 @@ class ShizukuBridge(private val context: Context) {
     private val onPermission = Shizuku.OnRequestPermissionResultListener { _, _ -> refresh() }
 
     /** Switches the whole integration on or off. Off: no listeners, no helper process. */
-    fun setEnabled(on: Boolean) {
+    override fun setEnabled(on: Boolean) {
         if (on == enabled) return
         enabled = on
         if (on) {
@@ -159,11 +161,11 @@ class ShizukuBridge(private val context: Context) {
     }
 
     /** Re-checks Shizuku in the background; cheap enough to call often. */
-    fun refresh() {
+    override fun refresh() {
         scope.launch(worker) { recompute() }
     }
 
-    suspend fun refreshNow() = withContext(worker) { recompute() }
+    override suspend fun refreshNow() = withContext(worker) { recompute() }
 
     /** Starts a fresh helper now, ending any pause after repeated failures. */
     fun restartHelper() {
@@ -319,16 +321,16 @@ class ShizukuBridge(private val context: Context) {
     }
 
     /** Connected and usable right now. */
-    val ready: Boolean get() = service != null && _state.value == ShizukuState.READY
+    override val ready: Boolean get() = service != null && _state.value == ShizukuState.READY
 
     /** Output of `sh -c command` as the shell user; null when it failed or Shizuku isn't ready. */
-    suspend fun exec(command: String, timeoutMs: Long = 5_000): String? =
+    override suspend fun exec(command: String, timeoutMs: Long): String? =
         call(timeoutMs + CALL_SLACK_MS) { it.exec(command, timeoutMs) }
 
-    suspend fun readFile(path: String): String? = call(3_000) { it.readFile(path) }
+    override suspend fun readFile(path: String): String? = call(3_000) { it.readFile(path) }
 
     /** Reverse-DNS names for [ips]; IPs without a PTR record are left out. */
-    suspend fun resolve(ips: List<String>): Map<String, String> =
+    override suspend fun resolve(ips: List<String>): Map<String, String> =
         call(3_000 + CALL_SLACK_MS) { it.resolve(ips.joinToString("\n")) }?.lineSequence()?.mapNotNull { line ->
             line.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] }
         }?.toMap().orEmpty()
@@ -373,7 +375,7 @@ class ShizukuBridge(private val context: Context) {
         }
     }
 
-    fun close() = setEnabled(false)
+    override fun close() = setEnabled(false)
 
     private inline fun <T> safely(block: () -> T): T? = try {
         block()

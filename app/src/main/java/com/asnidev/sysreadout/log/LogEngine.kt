@@ -17,7 +17,9 @@ import com.asnidev.sysreadout.monitor.userOf
 import com.asnidev.sysreadout.monitor.NotifLog
 import com.asnidev.sysreadout.monitor.Parsers
 import com.asnidev.sysreadout.monitor.Proc
-import com.asnidev.sysreadout.monitor.ShizukuBridge
+import com.asnidev.sysreadout.monitor.AccessState
+import com.asnidev.sysreadout.monitor.RootState
+import com.asnidev.sysreadout.monitor.ShellAccess
 import com.asnidev.sysreadout.monitor.ShizukuState
 import com.asnidev.sysreadout.monitor.Sock
 import com.asnidev.sysreadout.monitor.UsageEvent
@@ -64,8 +66,9 @@ class LogEngine(
     private val prefs: StateFlow<LauncherPrefs>,
     private val monitor: StateFlow<MonitorPrefs>,
     private val apps: StateFlow<List<AppEntry>>,
-    val shizuku: ShizukuBridge,
-    /** Called once the one-time tip about Shizuku has been shown, so it isn't shown again. */
+    /** Shell access through Shizuku or root ([com.asnidev.sysreadout.monitor.ShellSwitch]). */
+    val shell: ShellAccess,
+    /** Called once the one-time tip about shell access has been shown, so it isn't shown again. */
     private val onShizukuTip: () -> Unit = {},
     /** Returns once the saved settings are loaded; until then [prefs] and [monitor] hold defaults. */
     private val awaitSettings: suspend () -> Unit = {},
@@ -129,7 +132,7 @@ class LogEngine(
     /** Last time each logcat error was shown, to hold back repeats. */
     private val logcatShown = HashMap<String, Long>()
     private var started = false
-    private var lastShizuku: ShizukuState? = null
+    private var lastShizuku: AccessState? = null
     /** /proc/net files read successfully at least once (a phone without IPv6 has no tcp6). */
     private val netSeen = HashSet<String>()
 
@@ -155,7 +158,7 @@ class LogEngine(
             // Shizuku rows are simply left out while it's unavailable; one status row says why.
             external[id] ?: when (ProbeCatalog.byId[id]?.needs) {
                 Access.USAGE -> if (usage.hasAccess()) "…" else "needs usage access"
-                Access.SHIZUKU -> if (shizuku.ready) "…" else null
+                Access.SHIZUKU -> if (shell.ready) "…" else null
                 else -> null
             }
         }
@@ -163,8 +166,8 @@ class LogEngine(
 
     suspend fun run() = withContext(serial + errors) {
         awaitSettings()
-        // Shizuku's own process can hang; the log must start regardless.
-        withTimeoutOrNull(2_000) { shizuku.refreshNow() }
+        // Shizuku's own process can hang (and root may wait for a prompt); the log must start regardless.
+        withTimeoutOrNull(2_000) { shell.refreshNow() }
         if (!started) {
             started = true
             val m = monitor.value
@@ -172,13 +175,14 @@ class LogEngine(
             emit("log", "sysreadout up")
             emit(
                 "log",
-                "shizuku ${shizuku.state.value.label}" +
+                "${shellName()} ${shell.state.value.label}" +
                     " · usage access ${if (usage.hasAccess()) "on" else "off"}" +
                     " · dns ${if (DnsLog.running.value) "on" else "off"}",
             )
             if (!m.shizuku && !m.shizukuTip) {
-                emit("tip", "shizuku adds processes, connections,")
-                emit("tip", "wakelocks and more · settings › shizuku")
+                emit("tip", "shizuku or root adds processes,")
+                emit("tip", "connections, wakelocks and more")
+                emit("tip", "settings › shell access")
                 onShizukuTip()
             }
         }
@@ -216,37 +220,49 @@ class LogEngine(
         pinned = listOfNotNull(head) + sampled.map { it.second }
         // A key twice (a hand-edited list with the same blank id twice) would merge two rows in the feed.
         val seen = HashSet<String>()
-        pinnedKeys = (listOfNotNull(head?.let { "shizk" }) + sampled.map { it.first })
+        pinnedKeys = (listOfNotNull(head?.let { "shell" }) + sampled.map { it.first })
             .mapIndexed { i, key -> if (seen.add(key)) key else "$key#$i" }
     }
 
+    /** "shizuku" or "root": where shell access comes from. */
+    private fun shellName(): String = if (shell.state.value is RootState) "root" else "shizuku"
+
     /**
-     * One row that says why the Shizuku tables are missing, while the user has
-     * Shizuku switched on but it isn't connected. Gone once it connects.
+     * One row that says why the shell tables are missing, while the user has
+     * shell access switched on but it isn't connected. Gone once it connects.
      */
     private fun shizukuRow(): String? {
         if (!monitor.value.shizuku) return null
-        val text = when (shizuku.state.value) {
-            ShizukuState.READY, ShizukuState.OFF -> return null
-            ShizukuState.NOT_INSTALLED -> "not installed · settings › shizuku"
+        val text = when (val state = shell.state.value) {
+            ShizukuState.READY, ShizukuState.OFF, RootState.READY, RootState.OFF -> return null
+            ShizukuState.NOT_INSTALLED -> "not installed · settings › shell access"
             ShizukuState.NOT_RUNNING -> "not running · start it in the shizuku app"
             ShizukuState.UNSUPPORTED -> "too old · update the shizuku app"
-            ShizukuState.NO_PERMISSION -> "waiting for access · settings › shizuku"
+            ShizukuState.NO_PERMISSION -> "waiting for access · settings › shell access"
             ShizukuState.CONNECTING -> "connecting…"
             ShizukuState.FAILING -> "helper keeps failing · retrying by itself"
+            RootState.NOT_ALLOWED -> "root not allowed here yet · settings › shell access"
+            RootState.NO_ROOT -> "root: su not found · settings › shell access"
+            RootState.DENIED -> "root was refused · settings › shell access"
+            RootState.CONNECTING -> "asking for root…"
+            RootState.FAILING -> "root keeps failing · retrying by itself"
+            else -> state.label
         }
-        return ProbeReader.key("shizk") + text
+        return ProbeReader.key("shell") + text
     }
 
-    /** Stream lines when Shizuku connects or goes away. */
+    /** Stream lines when shell access connects or goes away. */
     private fun shizukuEvents(m: MonitorPrefs) {
-        val now = if (m.shizuku) shizuku.state.value else ShizukuState.OFF
-        val was = lastShizuku
+        val state = shell.state.value
+        val now = if (m.shizuku) state else if (state is RootState) RootState.OFF else ShizukuState.OFF
+        // After a switch between shizuku and root the old method's state says nothing about the new one.
+        val was = lastShizuku?.takeIf { it.javaClass == now.javaClass }
         lastShizuku = now
         if (was == null || was == now) return
         when {
-            now == ShizukuState.READY -> emit("shizk", "connected" + if (shizuku.isSui) " through sui" else "")
-            was == ShizukuState.READY -> emit("shizk", "${now.label} · processes and connections paused")
+            now == RootState.READY -> emit("shell", "connected as root")
+            now == ShizukuState.READY -> emit("shell", "connected" + if (shell.isSui) " through sui" else "")
+            was.isReady -> emit("shell", "${now.label} · processes and connections paused")
         }
     }
 
@@ -306,7 +322,7 @@ class LogEngine(
             val m = monitor.value
             val rows = activeRows
             shizukuEvents(m)
-            if (m.shizuku && shizuku.ready) {
+            if (m.shizuku && shell.ready) {
                 if (m.procs || m.evProcs) sampleProcs(m) else procTable = null
                 if (m.conns || m.evConns) sampleConns(m, scope) else connTable = null
                 if (m.evLogcat) sampleLogcat(m)
@@ -327,8 +343,8 @@ class LogEngine(
                     batteryTable = sampleBattery(m) ?: batteryTable
                 }
             } else {
-                // Keeps the state moving, so the tables come back by themselves when Shizuku does.
-                if (m.shizuku) shizuku.refresh()
+                // Keeps the state moving, so the tables come back by themselves when shell access does.
+                if (m.shizuku) shell.refresh()
                 procTable = null
                 connTable = null
                 wakeTable = null
@@ -345,7 +361,7 @@ class LogEngine(
     }
 
     private suspend fun sampleProcs(m: MonitorPrefs) {
-        val out = shizuku.exec("top -b -n 1 -q -o PID,UID,%CPU,RES,NAME") ?: return
+        val out = shell.exec("top -b -n 1 -q -o PID,UID,%CPU,RES,NAME") ?: return
         // Hide the sampler itself (sh + top running as shell).
         val procs = Parsers.top(out).filterNot { it.uid == SHELL_UID && (it.name == "top" || it.name == "sh") }
         // A phone always runs processes: an empty list means top's output was cut short or garbled.
@@ -377,7 +393,7 @@ class LogEngine(
     }
 
     private suspend fun sampleConns(m: MonitorPrefs, scope: CoroutineScope) {
-        val files = NET_PROTOS.associateWith { shizuku.readFile("/proc/net/$it") }
+        val files = NET_PROTOS.associateWith { shell.readFile("/proc/net/$it") }
         // A file that was readable before and isn't now is a failed read, not "no connections".
         if (files.all { it.value == null } || files.any { (proto, text) -> text == null && proto in netSeen }) return
         netSeen += files.filterValues { it != null }.keys
@@ -401,7 +417,7 @@ class LogEngine(
             resolving += unknown
             scope.launch {
                 try {
-                    val found = shizuku.resolve(unknown)
+                    val found = shell.resolve(unknown)
                     ptr.putAll(found)
                     unresolvable.addAll(unknown.filter { it !in found })
                     if (unresolvable.size > 4096) unresolvable.clear()
@@ -440,7 +456,7 @@ class LogEngine(
 
     /** Null when `dumpsys power` couldn't be read. */
     private suspend fun sampleWakelocks(m: MonitorPrefs): LogTable? {
-        val locks = Parsers.wakeLocks(shizuku.exec("dumpsys power") ?: return null)
+        val locks = Parsers.wakeLocks(shell.exec("dumpsys power") ?: return null)
         val shown = locks.take(m.wakeRows)
         return LogTable(
             "wakelocks · ${locks.size}",
@@ -460,7 +476,7 @@ class LogEngine(
         } else {
             "logcat -d -v epoch -T ${String.format(Locale.US, "%.3f", since)} '*:$level' | tail -n 60"
         }
-        val lines = Parsers.logcat(shizuku.exec(command) ?: return)
+        val lines = Parsers.logcat(shell.exec(command) ?: return)
         lines.filter { since == null || it.time > since }
             .filterNot { Parsers.isStackTraceLine(it.message) } // one line per error, not its stack trace
             .forEach {
@@ -477,12 +493,12 @@ class LogEngine(
     }
 
     private suspend fun sampleLoad() {
-        val f = shizuku.readFile("/proc/loadavg")?.trim()?.split(' ') ?: return
+        val f = shell.readFile("/proc/loadavg")?.trim()?.split(' ') ?: return
         if (f.size >= 4) external["load"] = "${f[0]} ${f[1]} ${f[2]}  run/total ${f[3]}"
     }
 
     private suspend fun sampleCores() {
-        val now = Parsers.cpuTicks(shizuku.readFile("/proc/stat") ?: return)
+        val now = Parsers.cpuTicks(shell.readFile("/proc/stat") ?: return)
         val was = lastTicks
         lastTicks = now
         if (was == null) return
@@ -499,13 +515,13 @@ class LogEngine(
     }
 
     private suspend fun sampleTemps() {
-        val temps = Parsers.temperatures(shizuku.exec("dumpsys thermalservice") ?: return)
+        val temps = Parsers.temperatures(shell.exec("dumpsys thermalservice") ?: return)
         external["temps"] = temps.entries.joinToString("  ") { (k, v) -> String.format(Locale.US, "%s %.1f°", k, v) }
             .ifEmpty { "no sensors reported" }
     }
 
     private suspend fun sampleBattery(m: MonitorPrefs): LogTable? {
-        val drains = Parsers.batteryUsage(shizuku.exec("dumpsys batterystats --usage") ?: return null)
+        val drains = Parsers.batteryUsage(shell.exec("dumpsys batterystats --usage") ?: return null)
             .filter { it.mah >= 0.01 }.sortedByDescending { it.mah }
         val shown = drains.take(m.batteryRows)
         return LogTable(

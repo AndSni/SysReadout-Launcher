@@ -39,7 +39,6 @@ import com.asnidev.sysreadout.log.ProbeReader
 import com.asnidev.sysreadout.monitor.DnsLog
 import com.asnidev.sysreadout.monitor.DnsVpnService
 import com.asnidev.sysreadout.monitor.NotifLog
-import com.asnidev.sysreadout.monitor.ShizukuState
 import com.asnidev.sysreadout.system.SystemActions
 import com.asnidev.sysreadout.ui.Palette
 import com.asnidev.sysreadout.ui.Type
@@ -137,7 +136,7 @@ fun LogPage(vm: LauncherViewModel, open: (Page) -> Unit) {
 private fun MonitorSection(vm: LauncherViewModel, open: (Page) -> Unit) {
     val context = LocalContext.current
     val m by vm.monitor.collectAsState()
-    val shizuku by vm.shizuku.state.collectAsState()
+    val shell by vm.shell.state.collectAsState()
     // Re-check access whenever we come back from system settings.
     var usageAccess by remember { mutableStateOf(vm.engine.usage.hasAccess()) }
     var notifAccess by remember { mutableStateOf(NotifLog.connected) }
@@ -152,7 +151,7 @@ private fun MonitorSection(vm: LauncherViewModel, open: (Page) -> Unit) {
     Note("tables and events from what android lets sysreadout see. app activity needs usage access; the notification log needs notification access.")
     Link("usage access", if (usageAccess) "granted" else "grant ›") { vm.engine.usage.openSettings() }
     Link("notification access", if (notifAccess) "granted" else "grant ›") { SystemActions.openNotificationAccess(context) }
-    Link("shizuku", (if (m.shizuku) shizuku.label else "off · optional") + " ›") { open(Page.Shizuku) }
+    Link("shell access", shellSummary(m, shell) + " ›") { open(Page.Shizuku) }
     Cycle("monitor refresh", m.intervalSec, MonitorPrefs.INTERVALS, show = { "${it}s" }) { v -> set { it.copy(intervalSec = v) } }
 
     Text("  ## tables", style = Type.small, color = Palette.log, modifier = Modifier.padding(top = 8.dp))
@@ -172,12 +171,12 @@ private fun MonitorSection(vm: LauncherViewModel, open: (Page) -> Unit) {
     if (m.evNotif) Toggle("  show titles", m.notifTitles) { v -> set { it.copy(notifTitles = v) } }
     Toggle("network, power, battery, installs", m.evSystem) { v -> set { it.copy(evSystem = v) } }
 
-    Text("  ## with shizuku", style = Type.small, color = Palette.log, modifier = Modifier.padding(top = 8.dp))
+    Text("  ## with shell access", style = Type.small, color = Palette.log, modifier = Modifier.padding(top = 8.dp))
     if (!m.shizuku) {
-        Note("processes, every connection per app, wakelocks, battery drain per app and system errors. shizuku is off.")
-        Link("set up shizuku", "›") { open(Page.Shizuku) }
+        Note("processes, every connection per app, wakelocks, battery drain per app and system errors. shell access is off.")
+        Link("set up shell access", "›") { open(Page.Shizuku) }
     } else {
-        if (shizuku != ShizukuState.READY) Note("shizuku: ${shizuku.label}. these start by themselves once it connects.")
+        if (!shell.isReady) Note("${m.backend.title}: ${shell.label}. these start by themselves once it connects.")
         Toggle("processes", m.procs) { v -> set { it.copy(procs = v) } }
         if (m.procs) {
             Cycle("  sort by", m.procSort, ProcSort.entries) { v -> set { it.copy(procSort = v) } }

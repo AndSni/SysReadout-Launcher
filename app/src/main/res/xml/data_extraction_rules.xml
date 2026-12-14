@@ -3,11 +3,13 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="crash_guard.xml" />
+        <exclude domain="sharedpref" path="root_consent.xml" />
         <exclude domain="file" path="last_crash.txt" />
         <exclude domain="file" path="datastore/local_only.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="crash_guard.xml" />
+        <exclude domain="sharedpref" path="root_consent.xml" />
         <exclude domain="file" path="last_crash.txt" />
         <exclude domain="file" path="datastore/local_only.preferences_pb" />
     </device-transfer>

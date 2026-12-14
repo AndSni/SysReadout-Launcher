@@ -18,10 +18,10 @@ class ShellPolicyTest {
             "logcat -d -v epoch -t 12 '*:E'",
             "logcat -d -v epoch -T 1795489351.783 '*:W' | tail -n 60",
             "appops set --user 0 $pkg GET_USAGE_STATS allow",
-            "cmd notification allow_listener ${ShizukuSetup.listenerComponent(pkg)} 0",
+            "cmd notification allow_listener ${ShellSetup.listenerComponent(pkg)} 0",
             "settings --user 10 get secure enabled_accessibility_services",
             "settings --user 0 put secure enabled_accessibility_services " +
-                "'${ShizukuSetup.withService("com.other/.Svc", ShizukuSetup.lockComponent(pkg))}'" +
+                "'${ShellSetup.withService("com.other/.Svc", ShellSetup.lockComponent(pkg))}'" +
                 " && settings --user 0 put secure accessibility_enabled 1",
         ).forEach { assertTrue(it, ShellPolicy.allowsCommand(it)) }
     }
@@ -43,9 +43,9 @@ class ShellPolicyTest {
         val release = "com.sysreadout.app"
         listOf(
             "appops set --user 0 $release GET_USAGE_STATS allow",
-            "cmd notification allow_listener ${ShizukuSetup.listenerComponent(release)} 0",
+            "cmd notification allow_listener ${ShellSetup.listenerComponent(release)} 0",
             "settings --user 0 put secure enabled_accessibility_services " +
-                "'${ShizukuSetup.withService("null", ShizukuSetup.lockComponent(release))}'" +
+                "'${ShellSetup.withService("null", ShellSetup.lockComponent(release))}'" +
                 " && settings --user 0 put secure accessibility_enabled 1",
             "logcat -d -v epoch -T ${String.format(java.util.Locale.US, "%.3f", 1795489351.0)} '*:E' | tail -n 60",
         ).forEach { assertTrue(it, ShellPolicy.allowsCommand(it)) }

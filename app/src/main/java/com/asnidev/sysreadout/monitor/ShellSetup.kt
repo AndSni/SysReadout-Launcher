@@ -3,7 +3,7 @@ package com.asnidev.sysreadout.monitor
 import android.os.Build
 import com.asnidev.sysreadout.system.LockService
 
-/** Access SysReadout can switch on for itself through Shizuku's shell, only when the user asks. */
+/** Access SysReadout can switch on for itself through shell access (Shizuku or root), only when the user asks. */
 enum class SetupItem(val title: String, val detail: String) {
     USAGE("usage access", "screen time, traffic per app, app switches"),
     NOTIFICATIONS("notification access", "notification log and table, what's playing"),
@@ -13,9 +13,9 @@ enum class SetupItem(val title: String, val detail: String) {
 /**
  * The shell commands behind the one-tap setup. They only switch on SysReadout's
  * own access (the same switches the user would flip in Android's settings) and
- * the grants stay after Shizuku stops.
+ * the grants stay after Shizuku or root access stops.
  */
-object ShizukuSetup {
+object ShellSetup {
 
     /** Items that make sense on this Android version. */
     val items: List<SetupItem> = SetupItem.entries.filter {
@@ -37,7 +37,7 @@ object ShizukuSetup {
     }
 
     /** Runs the commands for [item]; true when the shell ran them (the caller checks the result). */
-    suspend fun apply(item: SetupItem, bridge: ShizukuBridge, pkg: String, userId: Int): Boolean = when (item) {
+    suspend fun apply(item: SetupItem, bridge: ShellAccess, pkg: String, userId: Int): Boolean = when (item) {
         SetupItem.USAGE -> bridge.exec("appops set --user $userId $pkg GET_USAGE_STATS allow") != null
         SetupItem.NOTIFICATIONS -> bridge.exec("cmd notification allow_listener ${listenerComponent(pkg)} $userId") != null
         SetupItem.LOCK -> {

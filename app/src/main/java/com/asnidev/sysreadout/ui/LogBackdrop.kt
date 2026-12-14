@@ -45,9 +45,9 @@ private fun stamp(time: Long): String = STAMP.format(Instant.ofEpochMilli(time).
 private val SAFE_MODE_LINES = listOf(
     "safe  sysreadout crashed twice right after starting,",
     "      so it started in safe mode: the log, the system",
-    "      monitor, shizuku, the dns monitor and your look",
-    "      are paused. tap \"resume\" on the home screen to",
-    "      switch them back on. the crash report is in",
+    "      monitor, shell access, the dns monitor and your",
+    "      look are paused. tap \"resume\" on the home screen",
+    "      to switch them back on. the crash report is in",
     "      settings › about.",
 )
 
