@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -151,7 +150,7 @@ fun Drawer(vm: LauncherViewModel) {
         Modifier
             .fillMaxSize()
             .background(styled.background.copy(alpha = 0.86f))
-            .systemBarsPadding()
+            .safePadding(prefs.topGapDp.dp)
             .imePadding()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {

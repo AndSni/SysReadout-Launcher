@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
@@ -81,7 +80,7 @@ fun LogBackdrop(vm: LauncherViewModel, modifier: Modifier = Modifier) {
 
     val log = styled.log
     if (safe) {
-        Column(modifier.systemBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(modifier.safePadding(prefs.topGapDp.dp).padding(horizontal = 12.dp, vertical = 8.dp)) {
             SAFE_MODE_LINES.forEach { Line(it, log) }
         }
         return
@@ -91,7 +90,7 @@ fun LogBackdrop(vm: LauncherViewModel, modifier: Modifier = Modifier) {
     val newestAtTop = vm.previewFeedTop ?: prefs.feedNewestAtTop
     // A curved CRT pushes the corners outwards; keep the text clear of them.
     val bend = styled.theme.crt.curvature
-    Column(modifier.systemBarsPadding().padding(horizontal = 12.dp + 24.dp * bend, vertical = 8.dp + 48.dp * bend)) {
+    Column(modifier.safePadding(prefs.topGapDp.dp).padding(horizontal = 12.dp + 24.dp * bend, vertical = 8.dp + 48.dp * bend)) {
         if (frame.banner.isNotEmpty()) {
             val align = when (prefs.bannerAlign) {
                 HAlign.START -> TextAlign.Start

@@ -80,12 +80,18 @@ data class LauncherPrefs(
     val snapshotPrivate: Boolean = true,
     /** Pure black background over any theme, so an OLED screen leaves those pixels off. */
     val oled: Boolean = false,
+    /** Hides the status bar; a swipe down from the top still shows it for a moment. */
+    val hideStatusBar: Boolean = false,
+    /** Extra space (dp) between the top edge or camera and the home screen, log and drawer. */
+    val topGapDp: Int = 0,
     val logLayout: LogLayout = LogLayout.CLASSIC,
     /** Feed layout: new rows enter at the top (true) or at the bottom. */
     val feedNewestAtTop: Boolean = true,
 ) {
     companion object {
         val INTERVALS = listOf(1, 2, 5, 10)
+        const val MAX_TOP_GAP = 160
+        const val TOP_GAP_STEP = 4
         const val DEFAULT_BANNER =
             "SYSREADOUT INDUSTRIES OPERATING SYSTEM\nCOPYRIGHT 2026-{year} SYSREADOUT INC.\n- {device} -"
 

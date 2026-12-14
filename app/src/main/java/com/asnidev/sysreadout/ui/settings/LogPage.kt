@@ -49,7 +49,7 @@ fun LogPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     val context = LocalContext.current
     val prefs by vm.prefs.collectAsState()
     val monitor by vm.monitor.collectAsState()
-    val shown = prefs.logRows.mapNotNull { ProbeCatalog.byId[it] }
+    val shown = prefs.logRows.mapNotNull { ProbeCatalog.info(it) }
 
     // Rows that need a runtime permission ask for it when switched on.
     var pending by remember { mutableStateOf<String?>(null) }
@@ -112,7 +112,8 @@ fun LogPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     }
 
     Section("pinned rows · available")
-    Note("tap to add to the end of the list.")
+    Note("tap to add to the end of the list. a blank line can be added many times.")
+    ProbeRow(ProbeCatalog.blankEntry, on = false, onToggle = { vm.addBlankRow() }) {}
     ProbeCatalog.all.filter { it.id !in prefs.logRows }.groupBy { it.group }.forEach { (group, probes) ->
         Text("  ## ${group.title}", style = Type.small, color = Palette.log, modifier = Modifier.padding(top = 8.dp))
         probes.forEach { probe -> ProbeRow(probe, on = false, onToggle = { enable(probe) }) {} }

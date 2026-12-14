@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.asnidev.sysreadout.ui.Drawer
 import com.asnidev.sysreadout.ui.HomeScreen
 import com.asnidev.sysreadout.ui.LogBackdrop
@@ -49,6 +51,7 @@ import kotlinx.coroutines.flow.update
 class MainActivity : ComponentActivity() {
 
     private val vm: LauncherViewModel by viewModels()
+    private var hideStatusBar = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -59,8 +62,13 @@ class MainActivity : ComponentActivity() {
         preview(intent)
         setContent {
             val oled by remember { vm.prefs.map { it.oled }.distinctUntilChanged() }.collectAsState(false)
+            val hide by remember { vm.prefs.map { it.hideStatusBar }.distinctUntilChanged() }.collectAsState(false)
             // The window shows behind everything while starting and during transitions.
             LaunchedEffect(oled) { window.setBackgroundDrawable(ColorDrawable(if (oled) Color.BLACK else getColor(R.color.bg))) }
+            LaunchedEffect(hide) {
+                hideStatusBar = hide
+                applyStatusBar()
+            }
             SysReadoutTheme(oled) { LauncherRoot(vm, this) }
         }
     }
@@ -146,6 +154,26 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         vm.repo.refresh()
         vm.shortcuts.refresh() // access to shortcuts starts when SysReadout becomes the home app
+        applyStatusBar()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyStatusBar()
+    }
+
+    /**
+     * Hides or shows the status bar as the pref says. With hiding on, a swipe down
+     * from the top edge shows the bar again, so the notification panel still opens.
+     */
+    private fun applyStatusBar() {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (hideStatusBar) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
     }
 }
 

@@ -31,6 +31,13 @@ class BackupTest {
     }
 
     @Test
+    fun blankRowIdsSurviveARoundTrip() {
+        val rows = "up,blank:1,cpu,blank:2,blank:10"
+        val b = Backup(settings = mapOf("log_rows" to rows))
+        assertEquals(rows, Backup.fromJson(b.toJson(enc), dec).settings["log_rows"])
+    }
+
+    @Test
     fun otherFilesAreRefused() {
         for (text in listOf("not json", "{}", """{"format":"something-else"}""")) {
             try {
@@ -153,10 +160,19 @@ class BackupTest {
     }
 
     @Test
+    fun hideStatusBarRoundTripsAndMissingKeyKeepsTheDefault() {
+        val b = Backup(mapOf("hide_status_bar" to true))
+        assertEquals(b, Backup.fromJson(b.toJson(enc), dec))
+        assertNull(Backup.fromJson(Backup(emptyMap()).toJson(enc), dec).settings["hide_status_bar"])
+    }
+
+    @Test
     fun theStoreKnowsItsKeyTypes() {
         val types = SettingsStore.knownTypes
+        assertEquals("bool", types["hide_status_bar"])
         assertEquals("bool", types["show_clock"])
         assertEquals("int", types["log_interval"])
+        assertEquals("int", types["top_gap"])
         assertEquals("string", types["theme"])
         assertEquals("strings", types["hidden"])
         assertNull(types[SettingsStore.HIDDEN_CONTACTS]) // in the local-only file now

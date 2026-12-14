@@ -125,12 +125,19 @@ class ProbeReader(private val context: Context) {
     fun stopWatchers() = updateWatchers(emptyList())
 
     /** "key   value" rows for [ids], in order. */
-    fun sample(ids: List<String>): List<String> {
+    fun sample(ids: List<String>): List<String> = sampleKeyed(ids).map { it.second }
+
+    /**
+     * Like [sample], with each row's id: the row's text does not carry it for a
+     * blank row, and the feed needs a different key for each blank row.
+     */
+    fun sampleKeyed(ids: List<String>): List<Pair<String, String>> {
         battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         meminfo = readMeminfo()
         updateRates()
         return ids.mapNotNull { id ->
-            runCatching { read(id) }.getOrNull()?.let { key(id) + it }
+            if (ProbeCatalog.isBlank(id)) return@mapNotNull id to ProbeCatalog.BLANK_LINE
+            runCatching { read(id) }.getOrNull()?.let { id to key(id) + it }
         }
     }
 

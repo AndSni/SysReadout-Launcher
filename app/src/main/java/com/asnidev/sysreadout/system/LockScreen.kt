@@ -48,7 +48,8 @@ object LockScreen {
 
     /** The frame with only safe rows: no tables (apps, connections, DNS, notifications), stream or feed. */
     fun privateOnly(frame: LogFrame): LogFrame {
-        val pinned = frame.pinned.filter { it.substringBefore(' ').trim() in SAFE_ROWS }
+        // A blank row says nothing, so it stays: it keeps the spacing the user chose.
+        val pinned = frame.pinned.filter { it.isBlank() || it.substringBefore(' ').trim() in SAFE_ROWS }
         return frame.copy(pinned = pinned, tables = emptyList(), stream = emptyList(), feed = emptyList())
     }
 

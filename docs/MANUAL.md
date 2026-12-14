@@ -120,7 +120,7 @@ The banner has its own font and colour (appearance › text › banner) and can 
 
 ### Pinned rows
 
-Rows that stay in place and update every few seconds. Under log › *pinned rows* you can switch each one on or off (tap it) and reorder the ones you show (↑ ↓). A row that needs a permission asks for it the moment you switch it on; until it's granted it shows `needs …` instead of a value. Signal strength is written out in words (*very strong* … *very weak*, *no signal*) rather than drawn as bars.
+Rows that stay in place and update every few seconds. Under log › *pinned rows* you can switch each one on or off (tap it) and reorder the ones you show (↑ ↓). Tap *blank line* under *available* to add an empty row; add as many as you like to space the rows out. A row that needs a permission asks for it the moment you switch it on; until it's granted it shows `needs …` instead of a value. Signal strength is written out in words (*very strong* … *very weak*, *no signal*) rather than drawn as bars.
 
 | Row | Shows | Needs | On by default |
 |---|---|---|---|

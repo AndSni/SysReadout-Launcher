@@ -41,6 +41,7 @@ import com.asnidev.sysreadout.data.SettingsStore
 import com.asnidev.sysreadout.data.StyleElement
 import com.asnidev.sysreadout.data.Theme
 import com.asnidev.sysreadout.log.LogEngine
+import com.asnidev.sysreadout.log.ProbeCatalog
 import com.asnidev.sysreadout.monitor.DnsLog
 import com.asnidev.sysreadout.monitor.DnsVpnService
 import com.asnidev.sysreadout.monitor.NotifLog
@@ -452,6 +453,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleRow(id: String) = update {
         it.copy(logRows = if (id in it.logRows) it.logRows - id else it.logRows + id)
     }
+
+    /** Adds one more blank row at the end. Each blank row has its own id, so they can be moved and removed one by one. */
+    fun addBlankRow() = update { it.copy(logRows = it.logRows + ProbeCatalog.newBlankId(it.logRows)) }
 
     fun moveRow(id: String, delta: Int) = update {
         val list = it.logRows.toMutableList()
