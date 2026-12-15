@@ -23,9 +23,9 @@ Binaries:
   https://github.com/AndSni/SysReadout-Launcher/releases/download/v%v/SysReadout-Launcher.apk
 
 Builds:
-  - versionName: 0.3.0
-    versionCode: 10
-    commit: de7dd4b8281faf9fe221e49d8f3ed64e20ebf526
+  - versionName: 0.3.1
+    versionCode: 11
+    commit: a35614e51408831ba4854c13af8efd1d954a4250
     # The Gradle root is the repo root; F-Droid looks for the output APK under
     # <subdir>/build/outputs/apk, so this must be the app module itself.
     subdir: app
@@ -37,5 +37,5 @@ AllowedAPKSigningKeys: 03873cc1869db581465c718d15b58d7f80999dec058ff21617b582677
 AutoUpdateMode: Version
 # Only vX.Y.Z tags are releases; `latest` is CI's rolling pre-release build.
 UpdateCheckMode: Tags ^v[0-9.]+$
-CurrentVersion: 0.3.0
-CurrentVersionCode: 10
+CurrentVersion: 0.3.1
+CurrentVersionCode: 11
