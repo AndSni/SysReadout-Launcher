@@ -31,8 +31,8 @@ class Styled(val theme: Theme, context: Context) {
     val date = theme.date.toStyle(context, glow = homeGlow)
     val menu = theme.menu.toStyle(context, glow = homeGlow)
     val drawer = theme.drawer.toStyle(context)
-    val log = theme.log.toStyle(context, lineHeight = theme.log.lineHeight, glow = theme.crt.glow)
-    val banner = theme.banner.toStyle(context, lineHeight = theme.banner.lineHeight, glow = theme.crt.glow)
+    val log = theme.log.toLinedStyle(context, glow = theme.crt.glow)
+    val banner = theme.banner.toLinedStyle(context, glow = theme.crt.glow)
 
     fun text(e: StyleElement, s: String): String = theme.spec(e).case.apply(s)
 
@@ -42,16 +42,23 @@ class Styled(val theme: Theme, context: Context) {
     fun ink(style: EntryStyle, color: Color): Color = if (style == EntryStyle.INVERTED) background else color
 }
 
+/**
+ * The style of a log-like element. Automatic spacing (null) is the font's own, exactly as before 0.3.1;
+ * a set value is the space between rows, as a multiple of the size.
+ */
+fun TextSpec.toLinedStyle(context: Context, glow: Float = 0f): TextStyle =
+    toStyle(context, lineHeight = lineHeight ?: Theme.DEFAULT_LINE_HEIGHT, glow = glow, exact = lineHeight != null)
+
 /** [glow] 0..1 adds a phosphor bloom: a blurred shadow in the text's own colour. */
-fun TextSpec.toStyle(context: Context, lineHeight: Float? = null, glow: Float = 0f): TextStyle = TextStyle(
+fun TextSpec.toStyle(context: Context, lineHeight: Float? = null, glow: Float = 0f, exact: Boolean = false): TextStyle = TextStyle(
     fontFamily = Fonts.family(context, font),
     fontSize = size.sp,
     fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
     letterSpacing = spacing.em,
     color = Color(color),
     lineHeight = lineHeight?.let { (size * it).sp } ?: TextUnit.Unspecified,
-    // Rows are single-line Texts: without this the line height does not change the space between rows.
-    lineHeightStyle = if (lineHeight != null) LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None) else null,
+    // Rows are single-line Texts: without this a set line height does not change the space between rows.
+    lineHeightStyle = if (lineHeight != null && exact) LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None) else null,
     shadow = if (glow <= 0f) null else Shadow(
         color = Color(color).copy(alpha = 0.5f + 0.4f * glow),
         offset = Offset.Zero,

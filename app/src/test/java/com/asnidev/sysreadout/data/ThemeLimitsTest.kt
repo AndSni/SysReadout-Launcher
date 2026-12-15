@@ -2,6 +2,7 @@ package com.asnidev.sysreadout.data
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ThemeLimitsTest {
@@ -45,25 +46,32 @@ class ThemeLimitsTest {
 
     @Test
     fun lineHeightIsLimited() {
-        assertEquals(Theme.MAX_LINE_HEIGHT, clock("""{"lineHeight":9}""").lineHeight, 0f)
-        assertEquals(Theme.MIN_LINE_HEIGHT, clock("""{"lineHeight":-3}""").lineHeight, 0f)
-        assertEquals(1.5f, clock("""{"lineHeight":1.5}""").lineHeight, 0.0001f)
+        assertEquals(Theme.MAX_LINE_HEIGHT, clock("""{"lineHeight":9}""").lineHeight!!, 0f)
+        assertEquals(Theme.MIN_LINE_HEIGHT, clock("""{"lineHeight":-3}""").lineHeight!!, 0f)
+        assertEquals(1.5f, clock("""{"lineHeight":1.5}""").lineHeight!!, 0.0001f)
     }
 
     @Test
     fun nonFiniteLineHeightFallsBack() {
-        assertEquals(Theme.DEFAULT_LINE_HEIGHT, clock("""{"lineHeight":"NaN"}""").lineHeight, 0f)
+        assertNull(clock("""{"lineHeight":"NaN"}""").lineHeight)
     }
 
     @Test
-    fun missingLineHeightGivesDefault() {
-        assertEquals(1.25f, clock("""{"size":20}""").lineHeight, 0f)
-        assertEquals(1.25f, Theme.fromJson(JSONObject("""{"log":{"size":11}}""")).log.lineHeight, 0f)
+    fun missingLineHeightIsAutomatic() {
+        assertNull(clock("""{"size":20}""").lineHeight)
+        assertNull(Theme.fromJson(JSONObject("""{"log":{"size":11}}""")).log.lineHeight)
+        assertNull(Presets.default.theme.log.lineHeight)
     }
 
     @Test
     fun lineHeightRoundTrips() {
         val t = base.copy(log = base.log.copy(lineHeight = 1.6f))
-        assertEquals(1.6f, Theme.fromJson(t.toJson()).log.lineHeight, 0.0001f)
+        assertEquals(1.6f, Theme.fromJson(t.toJson()).log.lineHeight!!, 0.0001f)
+    }
+
+    @Test
+    fun automaticLineHeightIsNotSaved() {
+        assertNull(Theme.fromJson(base.toJson()).log.lineHeight)
+        assertEquals(false, base.toJson().getJSONObject("log").has("lineHeight"))
     }
 }

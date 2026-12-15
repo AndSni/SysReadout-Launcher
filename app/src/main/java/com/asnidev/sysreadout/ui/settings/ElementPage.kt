@@ -43,6 +43,7 @@ import com.asnidev.sysreadout.ui.Fonts
 import com.asnidev.sysreadout.ui.MenuItem
 import com.asnidev.sysreadout.ui.Palette
 import com.asnidev.sysreadout.ui.Type
+import com.asnidev.sysreadout.ui.toLinedStyle
 import com.asnidev.sysreadout.ui.toStyle
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -68,7 +69,7 @@ fun ElementPage(vm: LauncherViewModel, element: StyleElement) {
 
     // Live preview on the theme's own background.
     val lined = element == StyleElement.LOG || element == StyleElement.BANNER
-    val preview = remember(spec, vm.fontsVersion) { spec.toStyle(context, lineHeight = if (lined) spec.lineHeight else null) }
+    val preview = remember(spec, vm.fontsVersion) { if (lined) spec.toLinedStyle(context) else spec.toStyle(context) }
     Box(
         Modifier.fillMaxWidth().padding(vertical = 12.dp).background(Color(theme.background)).padding(12.dp),
     ) {
@@ -91,10 +92,11 @@ fun ElementPage(vm: LauncherViewModel, element: StyleElement) {
     if (lined) {
         Stepper(
             "line spacing",
-            "%.2f×".format(spec.lineHeight),
-            { set { it.copy(lineHeight = (((it.lineHeight - 0.05f) * 20).roundToInt() / 20f).coerceAtLeast(Theme.MIN_LINE_HEIGHT)) } },
-        ) { set { it.copy(lineHeight = (((it.lineHeight + 0.05f) * 20).roundToInt() / 20f).coerceAtMost(Theme.MAX_LINE_HEIGHT)) } }
-        Note("space between rows, as a multiple of the font size. 1.25 is the default.")
+            spec.lineHeight?.let { "%.2f×".format(it) } ?: "auto",
+            { set { it.copy(lineHeight = (((it.lineHeight ?: Theme.DEFAULT_LINE_HEIGHT) - 0.05f) * 20).roundToInt().div(20f).coerceAtLeast(Theme.MIN_LINE_HEIGHT)) } },
+        ) { set { it.copy(lineHeight = (((it.lineHeight ?: Theme.DEFAULT_LINE_HEIGHT) + 0.05f) * 20).roundToInt().div(20f).coerceAtMost(Theme.MAX_LINE_HEIGHT)) } }
+        if (spec.lineHeight != null) Link("line spacing: back to auto", "") { set { it.copy(lineHeight = null) } }
+        Note("space between rows, as a multiple of the font size. auto keeps the font's own spacing, which differs from font to font.")
     }
     Cycle("case", spec.case, TextCase.entries, show = { it.name.lowercase().replace('_', '-') }) { v -> set { it.copy(case = v) } }
     ColorRow("colour", spec.color) { pickingColor = true }
