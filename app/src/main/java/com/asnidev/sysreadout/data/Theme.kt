@@ -63,6 +63,8 @@ data class TextSpec(
     val size: Float,
     val bold: Boolean = false,
     val spacing: Float = 0f, // em
+    /** Space between rows, as a multiple of [size]; null is automatic: the font's own spacing, as before 0.3.1. */
+    val lineHeight: Float? = null,
     val case: TextCase = TextCase.AS_IS,
     val color: Long,
 )
@@ -159,12 +161,17 @@ data class Theme(
             .put("spacing", spacing.toDouble())
             .put("case", case.name)
             .put("color", hex(color))
+            .apply { lineHeight?.let { put("lineHeight", it.toDouble()) } }
 
         /** The limits of the size and spacing steppers in the settings. */
         const val MIN_SIZE = 6f
         const val MAX_SIZE = 160f
         const val MIN_SPACING = -0.10f
         const val MAX_SPACING = 0.50f
+        const val MIN_LINE_HEIGHT = 0.9f
+        const val MAX_LINE_HEIGHT = 2.0f
+        /** The factor automatic spacing was written with, and where the line spacing stepper starts. */
+        const val DEFAULT_LINE_HEIGHT = 1.25f
 
         /** A number from [o], limited to [min]..[max]; [fallback] when it is missing or not finite. */
         private fun limited(o: JSONObject, key: String, fallback: Float, min: Float, max: Float): Float {
@@ -172,11 +179,19 @@ data class Theme(
             return if (v.isFinite()) v.coerceIn(min.toDouble(), max.toDouble()).toFloat() else fallback
         }
 
+        /** The saved line height; no key (or a broken value) keeps [fallback], null being automatic. */
+        private fun lineHeight(o: JSONObject, fallback: Float?): Float? {
+            if (!o.has("lineHeight") || o.isNull("lineHeight")) return fallback
+            val v = o.optDouble("lineHeight", Double.NaN)
+            return if (v.isFinite()) v.coerceIn(MIN_LINE_HEIGHT.toDouble(), MAX_LINE_HEIGHT.toDouble()).toFloat() else fallback
+        }
+
         private fun specFromJson(o: JSONObject, f: TextSpec) = TextSpec(
             font = o.optString("font", f.font),
             size = limited(o, "size", f.size, MIN_SIZE, MAX_SIZE),
             bold = o.optBoolean("bold", f.bold),
             spacing = limited(o, "spacing", f.spacing, MIN_SPACING, MAX_SPACING),
+            lineHeight = lineHeight(o, f.lineHeight),
             case = runCatching { TextCase.valueOf(o.optString("case")) }.getOrDefault(f.case),
             color = color(o.optString("color"), f.color),
         )
