@@ -263,7 +263,7 @@ Settings › appearance.
 
 - **Presets**: *sysreadout* (default), *green p1* (green phosphor terminal), *amber p3* (DOS amber), *paper p4* (white phosphor), *minimal*, *arcade*, *lime*, *synthwave* (neon pink and cyan), *ice p7* (blue-white radar phosphor), *red alert* (all red, easy on night vision), *teletype* (warm ink on old paper) and *bubblegum* (pastel pixels). Tap to apply. *Save current as preset…* keeps your own; long-press one of yours to delete it.
 - **Colours**: background, accent (prompt, cursor), backing (the tint behind menu entries).
-- **Text**: clock, date, menu entries, drawer, log and banner each have their own font, size, bold, letter spacing, case (as-is / lower / UPPER) and colour, with a live preview.
+- **Text**: clock, date, menu entries, drawer, log and banner each have their own font, size, bold, letter spacing, case (as-is / lower / UPPER) and colour, with a live preview. The log and banner also have line spacing: the space between rows, as a multiple of the font size (default 1.25).
 - **Fonts**: 11 bundled (system mono/sans, JetBrains Mono, IBM Plex Mono, Space Mono, Share Tech Mono, VT323, Px437 IBM VGA, Major Mono Display, Press Start 2P, Silkscreen) plus *import .ttf / .otf* for your own. Long-press an imported font to delete it.
 - **Menu entries › prefix**: text in front of every entry, such as `> `, `$ `, `C:\> ` or a number (`[1]`).
 

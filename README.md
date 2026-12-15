@@ -40,7 +40,7 @@ From a full CRT terminal to a plain list of apps: every look, the log and each e
 
 **Look**
 - 12 presets (including green-phosphor and amber DOS terminals, synthwave neon and an all-red night mode) plus your own.
-- 11 bundled fonts and your own .ttf/.otf, with size, weight, spacing, case and colour per element.
+- 11 bundled fonts and your own .ttf/.otf, with size, weight, spacing, case and colour per element, plus line spacing for the log and banner.
 - OLED black: pure black background over any theme.
 - Option to hide the status bar (a swipe from the top edge still shows it briefly) and to set the gap under the camera.
 - CRT effects: glow, scanlines, curvature, vignette, colour fringe, flicker, grain.

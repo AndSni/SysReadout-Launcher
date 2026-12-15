@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -30,8 +31,8 @@ class Styled(val theme: Theme, context: Context) {
     val date = theme.date.toStyle(context, glow = homeGlow)
     val menu = theme.menu.toStyle(context, glow = homeGlow)
     val drawer = theme.drawer.toStyle(context)
-    val log = theme.log.toStyle(context, lineHeight = 1.25f, glow = theme.crt.glow)
-    val banner = theme.banner.toStyle(context, lineHeight = 1.25f, glow = theme.crt.glow)
+    val log = theme.log.toStyle(context, lineHeight = theme.log.lineHeight, glow = theme.crt.glow)
+    val banner = theme.banner.toStyle(context, lineHeight = theme.banner.lineHeight, glow = theme.crt.glow)
 
     fun text(e: StyleElement, s: String): String = theme.spec(e).case.apply(s)
 
@@ -49,6 +50,8 @@ fun TextSpec.toStyle(context: Context, lineHeight: Float? = null, glow: Float = 
     letterSpacing = spacing.em,
     color = Color(color),
     lineHeight = lineHeight?.let { (size * it).sp } ?: TextUnit.Unspecified,
+    // Rows are single-line Texts: without this the line height does not change the space between rows.
+    lineHeightStyle = if (lineHeight != null) LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None) else null,
     shadow = if (glow <= 0f) null else Shadow(
         color = Color(color).copy(alpha = 0.5f + 0.4f * glow),
         offset = Offset.Zero,

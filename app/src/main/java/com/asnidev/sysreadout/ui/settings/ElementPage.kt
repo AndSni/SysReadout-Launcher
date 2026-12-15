@@ -68,7 +68,7 @@ fun ElementPage(vm: LauncherViewModel, element: StyleElement) {
 
     // Live preview on the theme's own background.
     val lined = element == StyleElement.LOG || element == StyleElement.BANNER
-    val preview = remember(spec, vm.fontsVersion) { spec.toStyle(context, lineHeight = if (lined) 1.25f else null) }
+    val preview = remember(spec, vm.fontsVersion) { spec.toStyle(context, lineHeight = if (lined) spec.lineHeight else null) }
     Box(
         Modifier.fillMaxWidth().padding(vertical = 12.dp).background(Color(theme.background)).padding(12.dp),
     ) {
@@ -88,6 +88,14 @@ fun ElementPage(vm: LauncherViewModel, element: StyleElement) {
         "%.2fem".format(spec.spacing),
         { set { it.copy(spacing = (((it.spacing - 0.01f) * 100).roundToInt() / 100f).coerceAtLeast(Theme.MIN_SPACING)) } },
     ) { set { it.copy(spacing = (((it.spacing + 0.01f) * 100).roundToInt() / 100f).coerceAtMost(Theme.MAX_SPACING)) } }
+    if (lined) {
+        Stepper(
+            "line spacing",
+            "%.2f×".format(spec.lineHeight),
+            { set { it.copy(lineHeight = (((it.lineHeight - 0.05f) * 20).roundToInt() / 20f).coerceAtLeast(Theme.MIN_LINE_HEIGHT)) } },
+        ) { set { it.copy(lineHeight = (((it.lineHeight + 0.05f) * 20).roundToInt() / 20f).coerceAtMost(Theme.MAX_LINE_HEIGHT)) } }
+        Note("space between rows, as a multiple of the font size. 1.25 is the default.")
+    }
     Cycle("case", spec.case, TextCase.entries, show = { it.name.lowercase().replace('_', '-') }) { v -> set { it.copy(case = v) } }
     ColorRow("colour", spec.color) { pickingColor = true }
 

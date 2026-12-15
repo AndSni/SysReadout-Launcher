@@ -143,7 +143,7 @@ object LockScreen {
 
         val log = paint(theme.log)
         val dim = paint(theme.log).apply { alpha = 140 }
-        val step = theme.log.size * px * 1.25f
+        val step = theme.log.size * px * theme.log.lineHeight
         fun line(text: String, p: Paint = log) {
             y += step
             canvas.drawText(theme.log.case.apply(text), margin, y, p)

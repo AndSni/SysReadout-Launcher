@@ -63,6 +63,8 @@ data class TextSpec(
     val size: Float,
     val bold: Boolean = false,
     val spacing: Float = 0f, // em
+    /** Space between rows, as a multiple of [size]. */
+    val lineHeight: Float = Theme.DEFAULT_LINE_HEIGHT,
     val case: TextCase = TextCase.AS_IS,
     val color: Long,
 )
@@ -157,6 +159,7 @@ data class Theme(
             .put("size", size.toDouble())
             .put("bold", bold)
             .put("spacing", spacing.toDouble())
+            .put("lineHeight", lineHeight.toDouble())
             .put("case", case.name)
             .put("color", hex(color))
 
@@ -165,6 +168,9 @@ data class Theme(
         const val MAX_SIZE = 160f
         const val MIN_SPACING = -0.10f
         const val MAX_SPACING = 0.50f
+        const val MIN_LINE_HEIGHT = 0.9f
+        const val MAX_LINE_HEIGHT = 2.0f
+        const val DEFAULT_LINE_HEIGHT = 1.25f
 
         /** A number from [o], limited to [min]..[max]; [fallback] when it is missing or not finite. */
         private fun limited(o: JSONObject, key: String, fallback: Float, min: Float, max: Float): Float {
@@ -177,6 +183,7 @@ data class Theme(
             size = limited(o, "size", f.size, MIN_SIZE, MAX_SIZE),
             bold = o.optBoolean("bold", f.bold),
             spacing = limited(o, "spacing", f.spacing, MIN_SPACING, MAX_SPACING),
+            lineHeight = limited(o, "lineHeight", f.lineHeight, MIN_LINE_HEIGHT, MAX_LINE_HEIGHT),
             case = runCatching { TextCase.valueOf(o.optString("case")) }.getOrDefault(f.case),
             color = color(o.optString("color"), f.color),
         )

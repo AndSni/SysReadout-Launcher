@@ -1,0 +1,1 @@
+New: line spacing for the log and the banner (settings › appearance › log or banner › line spacing, 0.9 to 2.0 times the font size, default 1.25). The space between rows now follows this setting; before, it was set by the font and could not be changed. With the default, rows are a little tighter than before.
