@@ -11,7 +11,7 @@ SRL for short.
 <img src="metadata/en-US/images/phoneScreenshots/01_green_p1.png" width="190" alt="Green P1 preset: green phosphor terminal with CRT curvature, processes and connections from Shizuku">
 <img src="metadata/en-US/images/phoneScreenshots/02_clean.png" width="190" alt="A clean home screen: the minimal preset with the log switched off">
 <img src="metadata/en-US/images/phoneScreenshots/03_amber_feed.png" width="190" alt="Amber P3 preset with the feed layout">
-<img src="metadata/en-US/images/phoneScreenshots/09_presets.png" width="190" alt="The seven built-in presets in settings">
+<img src="metadata/en-US/images/phoneScreenshots/09_presets.png" width="190" alt="The built-in presets in settings">
 </p>
 
 From a full CRT terminal to a plain list of apps: every look, the log and each effect can be switched on or off.
