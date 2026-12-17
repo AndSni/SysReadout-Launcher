@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
      * crash on purpose (`--ez crash true`, twice in a row to try safe mode).
      * Home settings for screenshots, also unsaved: `--es pinned "Phone,Chrome"`,
      * `--es style bare`, `--ez log false`, `--ez clock false`, `--ez date false`,
-     * `--es halign center`, `--es valign top`,
+     * `--es halign center`, `--es valign top`, `--ei pages 3`, `--ez loop true`,
      * `--ez shizuku true`. Force-stopping the app drops all of them.
      */
     private fun preview(intent: Intent?) {
@@ -135,6 +135,14 @@ class MainActivity : ComponentActivity() {
             val on = intent.getBooleanExtra("shizuku", false)
             vm.homePreview.update { it.copy(shizuku = on) }
         }
+        if (intent?.hasExtra("pages") == true) {
+            val pages = intent.getIntExtra("pages", 1)
+            vm.homePreview.update { it.copy(pages = pages) }
+        }
+        if (intent?.hasExtra("loop") == true) {
+            val loop = intent.getBooleanExtra("loop", false)
+            vm.homePreview.update { it.copy(loop = loop) }
+        }
         intent?.getStringExtra("page")?.let { name ->
             Page.byName(name)?.let {
                 vm.requestedPage = it
@@ -143,9 +151,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Pressing Home while already home closes the drawer or settings. */
+    /**
+     * Pressing Home while already home closes the drawer or settings; on the home
+     * screen itself it goes back to the first page. Coming from another app keeps the page.
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val inFront = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
+        if (inFront && vm.screen == Screen.HOME) vm.showFirstPage()
         vm.screen = Screen.HOME
         preview(intent)
     }

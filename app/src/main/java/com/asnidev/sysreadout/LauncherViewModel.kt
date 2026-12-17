@@ -28,6 +28,7 @@ import com.asnidev.sysreadout.data.EntryStyle
 import com.asnidev.sysreadout.data.Gesture
 import com.asnidev.sysreadout.data.GestureKind
 import com.asnidev.sysreadout.data.HAlign
+import com.asnidev.sysreadout.data.HomePages
 import com.asnidev.sysreadout.data.VAlign
 import com.asnidev.sysreadout.data.LauncherPrefs
 import com.asnidev.sysreadout.data.LaunchHistory
@@ -95,6 +96,8 @@ data class HomePreview(
     val hAlign: HAlign? = null,
     val vAlign: VAlign? = null,
     val shizuku: Boolean? = null,
+    val pages: Int? = null,
+    val loop: Boolean? = null,
 ) {
     fun applyTo(m: MonitorPrefs): MonitorPrefs = shizuku?.let { m.copy(shizuku = it) } ?: m
 
@@ -107,6 +110,8 @@ data class HomePreview(
         showDate = showDate ?: p.showDate,
         hAlign = hAlign ?: p.hAlign,
         vAlign = vAlign ?: p.vAlign,
+        pageCount = pages?.coerceIn(1, HomePages.MAX) ?: p.pageCount,
+        loopPages = loop ?: p.loopPages,
     )
 }
 
@@ -374,6 +379,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** How many menu entries fit in the home screen's free vertical space; set by the home layout. */
     var menuCapacity by mutableIntStateOf(Int.MAX_VALUE)
 
+    /** The home page on screen, from 0; set by the home pager. */
+    var currentPage by mutableIntStateOf(0)
+
+    /** Bumped to send the home pager back to the first page. */
+    var firstPageRequests by mutableIntStateOf(0)
+        private set
+
+    fun showFirstPage() {
+        currentPage = 0
+        firstPageRequests++
+    }
+
     fun label(entry: AppEntry): String = prefs.value.renames[entry.key] ?: entry.label
 
     fun launch(key: AppKey): Boolean {
@@ -432,32 +449,32 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         scope.launch { store.update(transform) }
     }
 
-    /** False when the home screen has no vertical room left. */
-    fun pin(key: AppKey): Boolean {
-        val p = prefs.value
-        if (key in p.pinned) return true
-        if (p.pinned.size >= menuCapacity) return false
-        update { it.copy(pinned = it.pinned + key) }
+    /** False when that home page has no vertical room left. */
+    fun pin(key: AppKey, page: Int = 0): Boolean {
+        val list = HomePages.listOf(prefs.value, page)
+        if (key in list) return true
+        if (list.size >= menuCapacity) return false
+        update { HomePages.pin(it, page, key) }
         return true
     }
 
-    fun unpin(key: AppKey) = update { it.copy(pinned = it.pinned - key) }
+    fun unpin(key: AppKey, page: Int = 0) = update { HomePages.unpin(it, page, key) }
 
-    fun move(key: AppKey, delta: Int) = update {
-        val list = it.pinned.toMutableList()
-        val from = list.indexOf(key)
-        // Not in the saved list (any more): nothing to move. Checked first, as an empty
-        // list has no index range to clamp to.
-        if (from < 0) return@update it
-        val to = (from + delta).coerceIn(0, list.lastIndex)
-        if (from == to) it else it.copy(pinned = list.apply { add(to, removeAt(from)) })
+    fun move(key: AppKey, page: Int, delta: Int) = update { HomePages.move(it, page, key, delta) }
+
+    /** False when the target page has no vertical room left. */
+    fun moveToPage(key: AppKey, from: Int, to: Int): Boolean {
+        val target = HomePages.listOf(prefs.value, to)
+        if (key !in target && target.size >= menuCapacity) return false
+        update { HomePages.moveToPage(it, from, to, key) }
+        return true
     }
 
     fun rename(key: AppKey, label: String) = update {
         it.copy(renames = if (label.isBlank()) it.renames - key else it.renames + (key to label.trim()))
     }
 
-    fun hide(key: AppKey) = update { it.copy(hidden = it.hidden + key, pinned = it.pinned - key) }
+    fun hide(key: AppKey) = update { HomePages.unpinEverywhere(it.copy(hidden = it.hidden + key), key) }
     fun unhide(key: AppKey) = update { it.copy(hidden = it.hidden - key) }
 
     // --- log rows ---

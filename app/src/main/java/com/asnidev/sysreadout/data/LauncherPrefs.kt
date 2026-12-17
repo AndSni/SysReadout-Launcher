@@ -37,7 +37,13 @@ enum class LockMode { OFF, IMAGE, SNAPSHOT }
 enum class ContactAction { OPEN, CALL, TEXT }
 
 data class LauncherPrefs(
+    /** Home page 1. */
     val pinned: List<AppKey> = emptyList(),
+    /** Home pages 2 to 5 (see HomePages). */
+    val extraPages: List<List<AppKey>> = emptyList(),
+    val pageCount: Int = 1,
+    val loopPages: Boolean = false,
+    val pageIndicator: Boolean = true,
     val hidden: Set<AppKey> = emptySet(),
     val renames: Map<AppKey, String> = emptyMap(),
     val showClock: Boolean = true,

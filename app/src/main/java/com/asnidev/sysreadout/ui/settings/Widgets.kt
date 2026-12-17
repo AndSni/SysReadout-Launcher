@@ -58,18 +58,19 @@ fun SettingRow(
     label: String,
     value: String,
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = Type.row, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, style = Type.row, color = Palette.log, maxLines = 1)
+        Text(value, style = Type.row, color = if (enabled) Palette.log else Palette.dim, maxLines = 1)
     }
 }
 
@@ -91,7 +92,8 @@ fun <T> Cycle(label: String, value: T, options: List<T>, show: (T) -> String = {
     SettingRow(label, show(value)) { onChange(options[(options.indexOf(value) + 1) % options.size]) }
 
 @Composable
-fun Link(label: String, value: String = "›", onClick: () -> Unit) = SettingRow(label, value, onClick = onClick)
+fun Link(label: String, value: String = "›", enabled: Boolean = true, onClick: () -> Unit) =
+    SettingRow(label, value, enabled = enabled, onClick = onClick)
 
 /** label ....... value  [−] [+] */
 @Composable

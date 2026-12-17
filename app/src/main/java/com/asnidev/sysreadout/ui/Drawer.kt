@@ -51,6 +51,7 @@ import com.asnidev.sysreadout.apps.AppEntry
 import com.asnidev.sysreadout.apps.ContactEntry
 import com.asnidev.sysreadout.apps.ShortcutEntry
 import com.asnidev.sysreadout.data.ContactAction
+import com.asnidev.sysreadout.data.HomePages
 import com.asnidev.sysreadout.data.LaunchHistory
 import com.asnidev.sysreadout.data.StyleElement
 import com.asnidev.sysreadout.system.SystemActions
@@ -248,7 +249,12 @@ private fun DrawerRow(vm: LauncherViewModel, app: AppEntry, styled: Styled, open
     val prefs by vm.prefs.collectAsState()
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
-    val pinned = app.key in prefs.pinned
+    val safe by vm.safeMode.collectAsState()
+    val pages = HomePages.shownCount(prefs, safe)
+    val pin = { page: Int ->
+        menu = false
+        if (!vm.pin(app.key, page)) Toast.makeText(context, "no vertical space left on home", Toast.LENGTH_SHORT).show()
+    }
 
     Box {
         Text(
@@ -261,13 +267,16 @@ private fun DrawerRow(vm: LauncherViewModel, app: AppEntry, styled: Styled, open
                 .padding(vertical = 7.dp),
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            if (pinned) {
-                MenuItem("remove from home") { menu = false; vm.unpin(app.key) }
-            } else {
-                MenuItem("pin to home") {
-                    menu = false
-                    if (!vm.pin(app.key)) Toast.makeText(context, "no vertical space left on home", Toast.LENGTH_SHORT).show()
+            if (pages == 1) {
+                if (app.key in prefs.pinned) {
+                    MenuItem("remove from home") { menu = false; vm.unpin(app.key) }
+                } else {
+                    MenuItem("pin to home") { pin(0) }
                 }
+            } else {
+                val on = HomePages.pagesOf(prefs, app.key)
+                (0 until pages).filter { it !in on }.forEach { page -> MenuItem("pin to page ${page + 1}") { pin(page) } }
+                on.forEach { page -> MenuItem("remove from page ${page + 1}") { menu = false; vm.unpin(app.key, page) } }
             }
             MenuItem("rename") { menu = false; renaming = true }
             MenuItem("hide") { menu = false; vm.hide(app.key) }

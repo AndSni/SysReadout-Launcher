@@ -45,6 +45,7 @@ import com.asnidev.sysreadout.data.Backup
 import com.asnidev.sysreadout.data.ContactAction
 import com.asnidev.sysreadout.data.EntryStyle
 import com.asnidev.sysreadout.data.HAlign
+import com.asnidev.sysreadout.data.HomePages
 import com.asnidev.sysreadout.data.LockMode
 import com.asnidev.sysreadout.data.StyleElement
 import com.asnidev.sysreadout.data.VAlign
@@ -169,6 +170,10 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     Cycle("entry style", prefs.entryStyle, EntryStyle.entries) { v -> vm.update { it.copy(entryStyle = v) } }
     Cycle("horizontal align", prefs.hAlign, HAlign.entries) { v -> vm.update { it.copy(hAlign = v) } }
     Cycle("vertical position", prefs.vAlign, VAlign.entries) { v -> vm.update { it.copy(vAlign = v) } }
+    val addPages = { delta: Int -> vm.update { it.copy(pageCount = (it.pageCount + delta).coerceIn(1, HomePages.MAX)) } }
+    Stepper("pages", "${prefs.pageCount}", onMinus = { addPages(-1) }, onPlus = { addPages(1) })
+    Toggle("loop pages", prefs.loopPages) { v -> vm.update { it.copy(loopPages = v) } }
+    Toggle("page indicator", prefs.pageIndicator) { v -> vm.update { it.copy(pageIndicator = v) } }
 
     LockScreenSection(vm)
 
@@ -198,8 +203,10 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     }
 
     Section("gestures")
-    Link("swipe left", describe(prefs.swipeLeft)) { choosing = Picking.LEFT }
-    Link("swipe right", describe(prefs.swipeRight)) { choosing = Picking.RIGHT }
+    val swipes = safe || HomePages.swipeActionsActive(prefs.pageCount)
+    fun swipeValue(g: Gesture) = if (swipes) describe(g) else "off while pages are on"
+    Link("swipe left", swipeValue(prefs.swipeLeft), enabled = swipes) { choosing = Picking.LEFT }
+    Link("swipe right", swipeValue(prefs.swipeRight), enabled = swipes) { choosing = Picking.RIGHT }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         Toggle("double-tap to lock", prefs.doubleTapLock) { v ->
             vm.update { it.copy(doubleTapLock = v) }
