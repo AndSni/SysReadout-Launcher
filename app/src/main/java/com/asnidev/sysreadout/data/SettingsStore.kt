@@ -91,10 +91,21 @@ class SettingsStore(private val context: Context) {
         val types = HashMap<String, String>()
 
         val pinned = str("pinned")
+        val pagesExtra = str("pages_extra")
+        val pagesEnabled = bool("pages_enabled")
+        val pageCount = int("page_count")
+        val loopPages = bool("loop_pages")
+        val pageIndicator = bool("page_indicator")
+        val clockPage = int("clock_page")
+        val customWallpaper = bool("custom_wallpaper")
+        val mainBackground = str("main_background")
+        val pageBackgrounds = str("page_backgrounds")
+        val backgroundEffect = str("background_effect")
         val hidden = strs("hidden")
         val renames = strs("renames")
         val showClock = bool("show_clock")
         val showDate = bool("show_date")
+        val showHint = bool("show_hint")
         val showLog = bool("show_log")
         val entryStyle = str("entry_style")
         val hAlign = str("h_align")
@@ -217,7 +228,7 @@ class SettingsStore(private val context: Context) {
 
     private fun read(p: Preferences, hiddenContacts: Set<String>): LauncherPrefs {
         val d = LauncherPrefs()
-        return LauncherPrefs(
+        val prefs = LauncherPrefs(
             pinned = p.typed(K.pinned)?.lines()?.mapNotNull(AppKey::decode) ?: d.pinned,
             hidden = p.typed(K.hidden)?.mapNotNull(AppKey::decode)?.toSet() ?: d.hidden,
             renames = p.typed(K.renames)?.mapNotNull { line ->
@@ -226,6 +237,7 @@ class SettingsStore(private val context: Context) {
             }?.toMap() ?: d.renames,
             showClock = p.typed(K.showClock) ?: d.showClock,
             showDate = p.typed(K.showDate) ?: d.showDate,
+            showHint = p.typed(K.showHint) ?: d.showHint,
             showLog = p.typed(K.showLog) ?: d.showLog,
             entryStyle = enumOr(p.typed(K.entryStyle), d.entryStyle),
             hAlign = enumOr(p.typed(K.hAlign), d.hAlign),
@@ -256,6 +268,7 @@ class SettingsStore(private val context: Context) {
             logLayout = enumOr(p.typed(K.logLayout), d.logLayout),
             feedNewestAtTop = p.typed(K.feedTop) ?: d.feedNewestAtTop,
         )
+        return readPages(p, prefs)
     }
 
     private fun write(p: MutablePreferences, v: LauncherPrefs) {
@@ -264,6 +277,7 @@ class SettingsStore(private val context: Context) {
         p[K.renames] = v.renames.map { (k, label) -> "${k.encode()}\t$label" }.toSet()
         p[K.showClock] = v.showClock
         p[K.showDate] = v.showDate
+        p[K.showHint] = v.showHint
         p[K.showLog] = v.showLog
         p[K.entryStyle] = v.entryStyle.name
         p[K.hAlign] = v.hAlign.name
@@ -292,6 +306,7 @@ class SettingsStore(private val context: Context) {
         p[K.topGap] = v.topGapDp.coerceIn(0, LauncherPrefs.MAX_TOP_GAP)
         p[K.logLayout] = v.logLayout.name
         p[K.feedTop] = v.feedNewestAtTop
+        writePages(p, v)
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
@@ -313,6 +328,38 @@ class SettingsStore(private val context: Context) {
          * switch off the private lock-screen snapshot. This phone's value stays (or stays unset).
          */
         val KEPT_ON_RESTORE = setOf(SNAPSHOT_PRIVATE, LOCK_MODE)
+
+        /** [base] with the home page settings from [p]; separate so unit tests can run it. */
+        internal fun readPages(p: Preferences, base: LauncherPrefs): LauncherPrefs {
+            val count = (p.typed(K.pageCount) ?: base.pageCount).coerceIn(1, HomePages.MAX)
+            return base.copy(
+                extraPages = p.typed(K.pagesExtra)?.let(HomePages::decodeExtra) ?: base.extraPages,
+                // 0.3.2 had no switch: more than one page means pages were in use.
+                pagesEnabled = p.typed(K.pagesEnabled) ?: (count > 1),
+                pageCount = count,
+                loopPages = p.typed(K.loopPages) ?: base.loopPages,
+                pageIndicator = p.typed(K.pageIndicator) ?: base.pageIndicator,
+                clockPage = (p.typed(K.clockPage) ?: base.clockPage).coerceIn(0, HomePages.MAX),
+                customWallpaper = p.typed(K.customWallpaper) ?: base.customWallpaper,
+                mainBackground = p.typed(K.mainBackground)?.let(PageBackground::decodeOne) ?: base.mainBackground,
+                pageBackgrounds = p.typed(K.pageBackgrounds)?.let(PageBackground::decode) ?: base.pageBackgrounds,
+                backgroundEffect = BackgroundEffect.entries.firstOrNull { it.name == p.typed(K.backgroundEffect) }
+                    ?: base.backgroundEffect,
+            )
+        }
+
+        internal fun writePages(p: MutablePreferences, v: LauncherPrefs) {
+            p[K.pagesExtra] = HomePages.encodeExtra(v.extraPages)
+            p[K.pagesEnabled] = v.pagesEnabled
+            p[K.pageCount] = v.pageCount.coerceIn(1, HomePages.MAX)
+            p[K.loopPages] = v.loopPages
+            p[K.pageIndicator] = v.pageIndicator
+            p[K.clockPage] = v.clockPage.coerceIn(0, HomePages.MAX)
+            p[K.customWallpaper] = v.customWallpaper
+            p[K.mainBackground] = PageBackground.encodeOne(v.mainBackground)
+            p[K.pageBackgrounds] = PageBackground.encode(v.pageBackgrounds)
+            p[K.backgroundEffect] = v.backgroundEffect.name
+        }
 
         /** Every key this version reads, by name, with its type name (see Backup.typeOf). */
         val knownTypes: Map<String, String> get() = K.types

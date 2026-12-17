@@ -29,8 +29,13 @@ import androidx.compose.ui.graphics.luminance
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.asnidev.sysreadout.ui.Drawer
+import com.asnidev.sysreadout.ui.HomePager
 import com.asnidev.sysreadout.ui.HomeScreen
 import com.asnidev.sysreadout.ui.LogBackdrop
+import com.asnidev.sysreadout.ui.PageBackdrop
+import com.asnidev.sysreadout.data.HomePages
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.key
 import com.asnidev.sysreadout.data.EntryStyle
 import com.asnidev.sysreadout.data.HAlign
 import com.asnidev.sysreadout.data.LogLayout
@@ -80,7 +85,7 @@ class MainActivity : ComponentActivity() {
      * crash on purpose (`--ez crash true`, twice in a row to try safe mode).
      * Home settings for screenshots, also unsaved: `--es pinned "Phone,Chrome"`,
      * `--es style bare`, `--ez log false`, `--ez clock false`, `--ez date false`,
-     * `--es halign center`, `--es valign top`,
+     * `--es halign center`, `--es valign top`, `--ei pages 3`, `--ez loop true`,
      * `--ez shizuku true`. Force-stopping the app drops all of them.
      */
     private fun preview(intent: Intent?) {
@@ -135,6 +140,14 @@ class MainActivity : ComponentActivity() {
             val on = intent.getBooleanExtra("shizuku", false)
             vm.homePreview.update { it.copy(shizuku = on) }
         }
+        if (intent?.hasExtra("pages") == true) {
+            val pages = intent.getIntExtra("pages", 1)
+            vm.homePreview.update { it.copy(pages = pages) }
+        }
+        if (intent?.hasExtra("loop") == true) {
+            val loop = intent.getBooleanExtra("loop", false)
+            vm.homePreview.update { it.copy(loop = loop) }
+        }
         intent?.getStringExtra("page")?.let { name ->
             Page.byName(name)?.let {
                 vm.requestedPage = it
@@ -143,9 +156,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Pressing Home while already home closes the drawer or settings. */
+    /**
+     * Pressing Home while already home closes the drawer or settings; on the home
+     * screen itself it goes back to the first page. Coming from another app keeps the page.
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val inFront = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
+        if (inFront && vm.screen == Screen.HOME) vm.showFirstPage()
         vm.screen = Screen.HOME
         preview(intent)
     }
@@ -198,6 +216,18 @@ private fun LauncherRoot(vm: LauncherViewModel, activity: ComponentActivity) {
         activity.enableEdgeToEdge(bars, bars)
     }
 
+    // Up here because the backgrounds follow the home pager.
+    val pages = HomePages.shownCount(prefs, safe)
+    val loop = prefs.loopPages
+    val pager = key(pages, loop) {
+        remember {
+            if (HomePages.swipeActionsActive(pages)) return@remember null
+            // Not saveable: the view model holds the page.
+            val state = PagerState(HomePages.pagerPage(vm.currentPage, pages, loop)) { if (loop) Int.MAX_VALUE else pages }
+            HomePager(state, pages, loop)
+        }
+    }
+
     // A launcher never backs out of itself; Back only closes overlays.
     BackHandler { vm.screen = Screen.HOME }
 
@@ -208,11 +238,12 @@ private fun LauncherRoot(vm: LauncherViewModel, activity: ComponentActivity) {
             Box(Modifier.fillMaxSize().then(if (crt.menuToo) Modifier.crt(crt) else Modifier)) {
                 Box(Modifier.fillMaxSize().haze(haze).background(styled.background)) {
                     Box(Modifier.fillMaxSize().then(if (crt.menuToo) Modifier else Modifier.crt(crt)).background(styled.background)) {
+                        PageBackdrop(vm, pager, Modifier.fillMaxSize())
                         if (prefs.showLog) LogBackdrop(vm, Modifier.fillMaxSize())
                     }
                 }
                 AnimatedVisibility(vm.screen == Screen.HOME, enter = fadeIn(), exit = fadeOut()) {
-                    HomeScreen(vm, haze)
+                    HomeScreen(vm, haze, pager)
                 }
             }
             AnimatedVisibility(

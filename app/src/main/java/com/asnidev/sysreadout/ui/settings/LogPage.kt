@@ -85,6 +85,10 @@ fun LogPage(vm: LauncherViewModel, open: (Page) -> Unit) {
         }
     }
 
+    Section("background")
+    Toggle("log background", prefs.showLog) { v -> vm.update { it.copy(showLog = v) } }
+    Note("off: no log behind the home screen.")
+
     BannerSection(vm)
 
     Section("layout")

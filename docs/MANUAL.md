@@ -28,14 +28,22 @@ The home screen has three layers: the **log** in the background, an optional **c
 |---|---|
 | Swipe up | Open the app drawer |
 | Swipe down | Open the notification shade |
-| Swipe left / right | What you assign under settings › gestures: an app, the app drawer, notifications, quick settings, lock screen, SysReadout settings, flashlight on/off, camera, phone dialer, alarms or calendar |
+| Swipe left / right | With more than one page: the next or previous page. With one page: what you assign under settings › *gestures*: an app, the app drawer, notifications, quick settings, lock screen, SysReadout settings, flashlight on/off, camera, phone dialer, alarms or calendar |
 | Double-tap empty space | Lock the screen (needs the lock service, see below) |
 | Long-press empty space | Open settings |
 | Tap the clock / date | Open your alarms / calendar |
 
 **Menu entries.** Pin apps from the drawer (long-press an app › *pin to home*). Entries are separate text blocks; you can add as many as fit the free height of the screen, and the drawer tells you when there's no room left. Long-press an entry to rename it, move it up or down, remove it, or open its app info.
 
+**Pages.** Switch on *enable pages* on the main settings page and set *pages* (settings › *page configuration*) to 2 to 5 for more home screens, each with its own list of apps. Swipe left or right to change page; while pages are on, the swipe left / right actions are off. With *loop pages* the last page leads back to the first. The indicator (`[2/3]`) shows where you are and can be switched off. On a page that is full of apps it is left out, so the apps keep their room. The clock and date show on every page, or on one page only (*clock and date on*, under settings › *page configuration*); and the log stays the same behind all of them. Each page can have its own wallpaper (see *Custom wallpaper* below). In the drawer, long-press an app to *pin to page …* or *remove from page …*; an app can be on several pages. Long-press an entry to *move to page …* or *remove from this page*; *move up / down* work inside the page, and each page has its own room limit. Pressing Home on the home screen goes back to page 1. Switching *enable pages* off or lowering the number of pages deletes nothing: the lists and page settings come back when you switch it on or raise the number again. With pages off, one page shows and the swipe actions work. Safe mode shows one page.
+
 **Double-tap to lock** uses a small accessibility service whose only job is to lock the screen; it reads no screen content. Switching the option on takes you to Android's accessibility settings to enable *SysReadout: double-tap to lock*.
+
+**Custom wallpaper.** Switch on *custom wallpaper* under settings › *appearance*, then open *wallpaper*. Choose *theme colour* (the default: the theme's background, or OLED black), *colour*, *gradient* (two colours; *linear* with an angle from 0° = top to bottom, 90° = left to right, or *circle* with its center at the center, top or bottom) or *image* (from the system photo picker). *Dim* (0 to 80 %) darkens a gradient or image so the log stays readable; a first picked image starts at 40 %. The preview shows the result. A wallpaper replaces the theme's background and OLED black; text colours don't change. An image is center-cropped to the screen as you hold the phone when you pick it, and SysReadout keeps its own copy, which it deletes when you replace it.
+
+With pages on, every page shows this main wallpaper. Under settings › *page configuration* there is one row for each page: *main* (the default) or its own colour, gradient or image. *Background effect* sets what a swipe does: *fade* (default) turns one wallpaper into the next, *slide* moves them with the pages; two pages with the same wallpaper keep it still.
+
+Switching *custom wallpaper* off, or applying a preset, shows the preset's background again and deletes nothing. The lock-screen snapshot, the drawer and settings are unchanged. Safe mode shows no wallpaper. No permission is needed.
 
 ## 3. The app drawer
 
@@ -52,29 +60,35 @@ Swipe up. The keyboard opens straight into search (you can turn that off).
   Contacts' **nicknames** count like their names: `bob` finds *Robert Smith*, shown as `Robert Smith · Bobby` so you can see why.
 
   Within each step, what you open most comes first (*sort by history*), then shorter names. If nothing matches that way, SysReadout guesses: letters in order (`ytb` → *YouTube*) or a small typo (`instagrem` → *Instagram*). Guesses never open by themselves.
-- **Sort by history** (settings › drawer, on by default): matches stay grouped by how well they match (start, initials, anywhere), and within each group the apps and shortcuts you open most, and lately, come first, so the Go key usually opens the one you want. Each launch counts 1 and fades by half every week. Only apps and shortcuts are recorded, never contacts, on the phone only (and in your backups). *Clear history* forgets it; switching the option off also stops recording.
+- **Sort by history** (settings › *app drawer*, on by default): matches stay grouped by how well they match (start, initials, anywhere), and within each group the apps and shortcuts you open most, and lately, come first, so the Go key usually opens the one you want. Each launch counts 1 and fades by half every week. Only apps and shortcuts are recorded, never contacts, on the phone only (and in your backups). *Clear history* forgets it; switching the option off also stops recording.
 - Before you type, the drawer lists your most used apps and shortcuts under `# frequent` (with *sort by history* on), then everything under `# all`.
 - As you type, the rest of the top result's name appears dimmed after your text (`ins`*tagram*), or `→ name` when it matched by initials or partway through the name. That's what the Go key opens.
 - When there is only one match (an app, a shortcut or a contact), it opens by itself (*launch single match*, can be turned off). The keyboard's Go key opens the first result.
 - Long-press an app to pin it, rename it, hide it, open its app info or uninstall it.
 - Apps from a work profile are marked `[w]`.
-- **Shortcuts**: use *add to home screen* in another app (for example a web page in Chrome) and the shortcut appears in the drawer under `# shortcuts`, searchable like apps; long-press it to remove it. Android only gives shortcuts to the default home app, so this needs SysReadout set as home, and shortcuts you added while another launcher was default stay with that launcher: add them again. *App shortcuts in search* (settings › drawer, off by default) also lists apps' own shortcuts, such as *new incognito tab*, while you type.
-- **Google search fallback** (settings › drawer, off by default): when no app or contact matches, the drawer shows *search google for "…"*. Tap it or press Go to open the search in your browser. What you typed goes to Google only when you do that; SysReadout itself makes no network request.
-- **Contacts** (settings › drawer › *search contacts*, off by default): matching contacts are listed under `# contacts`, below the apps, with the same matching rules. Tapping one does what *tapping a contact* (just under the switch) says: *opens it* in your contacts app (the default), *calls* (opens the dialer with the number filled in; SysReadout places no calls) or *texts* (opens your messaging app). A contact without a phone number always opens. Long-press for the other actions: *open contact*, *call*, *text*, or *hide from search*. Hidden contacts are listed under settings › drawer, each with *unhide*; SysReadout remembers them only by Android's internal contact id (no name or number), and they aren't in backups. Switching it on asks for the contacts permission. Contacts are read into memory while the option is on and are never saved or sent anywhere. With it on, *launch single match* opens whatever is the only match: an app, a shortcut, or a contact (doing the *tapping a contact* action; *calls* only opens the dialer, it never places the call); the Go key opens the first app, or does the tap action on the first contact if no app matches.
+- **Shortcuts**: use *add to home screen* in another app (for example a web page in Chrome) and the shortcut appears in the drawer under `# shortcuts`, searchable like apps; long-press it to remove it. Android only gives shortcuts to the default home app, so this needs SysReadout set as home, and shortcuts you added while another launcher was default stay with that launcher: add them again. *App shortcuts in search* (settings › *app drawer*, off by default) also lists apps' own shortcuts, such as *new incognito tab*, while you type.
+- **Google search fallback** (settings › *app drawer*, off by default): when no app or contact matches, the drawer shows *search google for "…"*. Tap it or press Go to open the search in your browser. What you typed goes to Google only when you do that; SysReadout itself makes no network request.
+- **Contacts** (settings › *app drawer* › *search contacts*, off by default): matching contacts are listed under `# contacts`, below the apps, with the same matching rules. Tapping one does what *tapping a contact* (just under the switch) says: *opens it* in your contacts app (the default), *calls* (opens the dialer with the number filled in; SysReadout places no calls) or *texts* (opens your messaging app). A contact without a phone number always opens. Long-press for the other actions: *open contact*, *call*, *text*, or *hide from search*. Hidden contacts are listed under settings › *app drawer*, each with *unhide*; SysReadout remembers them only by Android's internal contact id (no name or number), and they aren't in backups. Switching it on asks for the contacts permission. Contacts are read into memory while the option is on and are never saved or sent anywhere. With it on, *launch single match* opens whatever is the only match: an app, a shortcut, or a contact (doing the *tapping a contact* action; *calls* only opens the dialer, it never places the call); the Go key opens the first app, or does the tap action on the first contact if no app matches.
 
-Hidden apps are listed under settings › hidden apps, where you can bring them back.
+Hidden apps are listed under settings › *app drawer* › *hidden apps*, where you can bring them back.
 
 ## 4. Settings
 
 Long-press an empty part of the home screen. The header (`sysreadout --config › …`) shows where you are; tap it or press Back to go up a level.
 
-- **screens › appearance**: presets, colours, fonts, CRT effects ([section 7](#7-appearance)).
-- **screens › log**: banner, rows, system monitor, stream ([sections 5](#5-the-log) and [6](#6-the-system-monitor)).
-- **screens › shell access**: the optional deeper monitor through Shizuku or root, with a guided setup ([section 6](#shell-access-shizuku-or-root)).
-- **home**: clock, date, log background on/off, entry style, horizontal alignment, vertical position.
-- **lock screen**: [section 8](#8-lock-screen).
-- **drawer**, **gestures**, **hidden apps**, **about & licenses**.
-- **backup**: *save backup* writes every setting (home, drawer, log, look, presets, monitor), the launch history and your imported fonts to a `.json` file wherever you choose; *restore backup* reads one back and replaces your current settings after asking. Contacts, log data and wallpaper images aren't in it. Pinned apps that aren't installed on the phone you restore to simply don't show.
+The main page has two groups.
+
+- **screens › appearance**: presets, colours, fonts, custom wallpaper, entry style, OLED black, status bar, CRT effects ([section 7](#7-appearance)).
+- **screens › home screen**: clock, date, empty home hint (the "swipe up for apps" text that shows while nothing is pinned), horizontal alignment, vertical position.
+- **screens › enable pages**: more than one home page (off by default).
+- **screens › page configuration** (with pages on): pages (2 to 5), loop pages (off by default), page indicator (on by default), clock and date on (all pages or one page), background effect, one wallpaper for each page (with custom wallpaper on).
+- **screens › log**: log background on/off, banner, rows, system monitor, stream ([sections 5](#5-the-log) and [6](#6-the-system-monitor)).
+- **screens › app drawer**: search and contact options, hidden apps ([section 3](#3-the-app-drawer)).
+- **screens › lock screen**: [section 8](#8-lock-screen).
+- **system › gestures**: swipe left, swipe right, double-tap to lock.
+- **system › shell access**: the optional deeper monitor through Shizuku or root, with a guided setup ([section 6](#shell-access-shizuku-or-root)).
+- **system › about & licenses**.
+- **system › backup**: *save backup* writes every setting (home, drawer, log, look, presets, monitor), the launch history and your imported fonts to a `.json` file wherever you choose; *restore backup* reads one back and replaces your current settings after asking. Colours and gradients of wallpapers are in it, image files aren't: on a phone without the file, the theme's background shows instead. Contacts, log data and wallpaper images aren't in it either. Pinned apps that aren't installed on the phone you restore to simply don't show.
 
 **Entry styles** keep menu text readable over the log: *frosted* (blurred glass), *highlight* (a solid box), *inverted* (reverse video) or *bare*.
 
@@ -266,6 +280,10 @@ Settings › appearance.
 - **Text**: clock, date, menu entries, drawer, log and banner each have their own font, size, bold, letter spacing, case (as-is / lower / UPPER) and colour, with a live preview. The log and banner also have line spacing: the space between rows, as a multiple of the font size. The default is *auto*, the font's own spacing; tap [+] or [−] to set a value (0.9 to 2.0), and *back to auto* to undo it.
 - **Fonts**: 11 bundled (system mono/sans, JetBrains Mono, IBM Plex Mono, Space Mono, Share Tech Mono, VT323, Px437 IBM VGA, Major Mono Display, Press Start 2P, Silkscreen) plus *import .ttf / .otf* for your own. Long-press an imported font to delete it.
 - **Menu entries › prefix**: text in front of every entry, such as `> `, `$ `, `C:\> ` or a number (`[1]`).
+
+### Custom wallpaper
+
+Appearance › *custom wallpaper* puts your own colour, gradient or image behind the home screen (see [section 2](#2-the-home-screen)). Changing a single colour or font keeps it on; applying a preset switches it off.
 
 ### OLED black
 

@@ -9,9 +9,10 @@ SRL for short.
 
 <p>
 <img src="metadata/en-US/images/phoneScreenshots/01_green_p1.png" width="190" alt="Green P1 preset: green phosphor terminal with CRT curvature, processes and connections from Shizuku">
-<img src="metadata/en-US/images/phoneScreenshots/02_clean.png" width="190" alt="A clean home screen: the minimal preset with the log switched off">
-<img src="metadata/en-US/images/phoneScreenshots/03_amber_feed.png" width="190" alt="Amber P3 preset with the feed layout">
-<img src="metadata/en-US/images/phoneScreenshots/09_presets.png" width="190" alt="The built-in presets in settings">
+<img src="metadata/en-US/images/phoneScreenshots/02_pages_1.png" width="190" alt="Home page 1 of 3 with its own gradient wallpaper">
+<img src="metadata/en-US/images/phoneScreenshots/05_swipe.png" width="190" alt="Swiping between home pages">
+<img src="metadata/en-US/images/phoneScreenshots/04_pages_3.png" width="190" alt="Home page 3 of 3 with an image wallpaper">
+<img src="metadata/en-US/images/phoneScreenshots/07_clean.png" width="190" alt="A clean home screen: no status bar and the log switched off">
 </p>
 
 From a full CRT terminal to a plain list of apps: every look, the log and each effect can be switched on or off.
@@ -20,6 +21,8 @@ From a full CRT terminal to a plain list of apps: every look, the log and each e
 
 **Launcher**
 - Pinned apps as text entries, as many as fit the screen; a searchable drawer (prefix, initials, substring; opens a single match by itself), which also lists shortcuts you add from other apps (e.g. web pages from Chrome), can search your contacts and fall back to a Google search when nothing matches (both off by default). Settings and imported fonts can be backed up to a file and restored.
+- Optional home pages (up to 5), each with its own app list; swipe left or right to change page, with an optional loop and a `[2/3]` indicator, and the clock and date on every page or one. Off by default.
+- Custom wallpaper: a colour, a gradient or your own image with a dim setting, instead of the preset's background; each home page can have its own, with a fade or slide between pages. Off by default.
 - Gestures: up for apps, down for notifications, left/right for an app you choose, double-tap to lock, long-press for settings.
 - Hidden apps, renaming, work profiles.
 - Safe mode: should it ever crash twice right after starting, it comes back as a plain launcher until you resume, with the crash report under settings › about.
@@ -85,6 +88,15 @@ Nothing beyond the basics is used until you switch on the feature that needs it,
 ## Privacy
 
 No ads, no analytics, no tracking, no accounts. Everything is read on the phone and kept in memory while the home screen is visible; nothing is written anywhere except your settings (and, if SysReadout crashes, the last crash report, which stays on the phone until you share or delete it). The log stops when the home screen isn't visible.
+
+## Support SysReadout
+
+SysReadout is free, open source and has no ads, and it stays that way. If you like it, you can help:
+
+- ☕ **[Buy me a coffee on Ko-fi](https://ko-fi.com/asnidev).** No account needed: pay with
+  Google Pay, Apple Pay, a card or PayPal.
+- ⭐ Star this repository and tell others about it.
+- Report bugs and ideas in [Issues](https://github.com/AndSni/SysReadout-Launcher/issues).
 
 ## Build
 

@@ -1,5 +1,6 @@
 package com.asnidev.sysreadout.ui.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asnidev.sysreadout.LauncherViewModel
+import com.asnidev.sysreadout.data.EntryStyle
 import com.asnidev.sysreadout.data.LauncherPrefs
 import com.asnidev.sysreadout.data.LockMode
 import com.asnidev.sysreadout.data.Preset
@@ -48,15 +50,48 @@ fun AppearancePage(vm: LauncherViewModel, open: (Page) -> Unit) {
     var editing by remember { mutableStateOf<ThemeColor?>(null) }
     var saving by remember { mutableStateOf(false) }
 
+    val apply = { preset: Preset ->
+        if (vm.applyPreset(preset.theme)) Toast.makeText(context, "custom wallpaper off", Toast.LENGTH_SHORT).show()
+    }
+
     Section("presets")
     Note("tap to apply. your own presets: long-press to delete.")
-    Presets.builtIn.forEach { preset -> PresetRow(preset, current = preset.theme == theme) { vm.updateTheme { preset.theme } } }
+    Presets.builtIn.forEach { preset -> PresetRow(preset, current = preset.theme == theme) { apply(preset) } }
     userPresets.forEach { preset ->
         PresetRow(preset, current = preset.theme == theme, onLongClick = { vm.deletePreset(preset.name) }) {
-            vm.updateTheme { preset.theme }
+            apply(preset)
         }
     }
     Link("save current as preset…", "+") { saving = true }
+
+    Section("colours")
+    ColorRow("background", theme.background) { editing = ThemeColor.BACKGROUND }
+    if (prefs.oled) Note("oled black is on: the background shows as black until it's off.")
+    ColorRow("accent", theme.accent) { editing = ThemeColor.ACCENT }
+    ColorRow("backing", theme.backing) { editing = ThemeColor.BACKING }
+    Note("backing tints the frosted / highlight box behind home-screen text.")
+
+    Section("text")
+    StyleElement.entries.forEach { e ->
+        val spec = theme.spec(e)
+        Link(e.title, "${Fonts.name(context, spec.font)} · ${fmt(spec.size)}sp ›") { open(Page.Element(e)) }
+    }
+
+    Section("wallpaper")
+    Toggle("custom wallpaper", prefs.customWallpaper) { v -> vm.update { it.copy(customWallpaper = v) } }
+    if (prefs.customWallpaper) Link("wallpaper") { open(Page.Wallpaper) }
+    Note("your colour, gradient or image instead of the preset's background, also over oled black. applying a preset switches it off; nothing is deleted.")
+
+    Section("menu entries")
+    Cycle(
+        "prefix",
+        theme.prefix,
+        Presets.prefixes.let { if (theme.prefix in it) it else it + theme.prefix },
+        show = { if (it.isEmpty()) "none" else "\"${it.replace("{n}", "1")}\"" },
+    ) { v -> vm.updateTheme { it.copy(prefix = v) } }
+    Cycle("entry style", prefs.entryStyle, EntryStyle.entries) { v -> vm.update { it.copy(entryStyle = v) } }
+    Note("how menu text stays readable over the log.")
+
 
     Section("screen")
     Toggle("oled black", prefs.oled) { v ->
@@ -72,27 +107,6 @@ fun AppearancePage(vm: LauncherViewModel, open: (Page) -> Unit) {
     ) { vm.update { it.copy(topGapDp = (it.topGapDp + LauncherPrefs.TOP_GAP_STEP).coerceAtMost(LauncherPrefs.MAX_TOP_GAP)) } }
     Note("extra space between the top edge or camera and the log, home screen and drawer. settings itself keeps its own spacing.")
     Link("crt effects", if (theme.crt.isOff) "off ›" else "on ›") { open(Page.Crt) }
-
-    Section("colours")
-    ColorRow("background", theme.background) { editing = ThemeColor.BACKGROUND }
-    if (prefs.oled) Note("oled black is on: the background shows as black until it's off.")
-    ColorRow("accent", theme.accent) { editing = ThemeColor.ACCENT }
-    ColorRow("backing", theme.backing) { editing = ThemeColor.BACKING }
-    Note("backing tints the frosted / highlight box behind home-screen text.")
-
-    Section("text")
-    StyleElement.entries.forEach { e ->
-        val spec = theme.spec(e)
-        Link(e.title, "${Fonts.name(context, spec.font)} · ${fmt(spec.size)}sp ›") { open(Page.Element(e)) }
-    }
-
-    Section("menu entries")
-    Cycle(
-        "prefix",
-        theme.prefix,
-        Presets.prefixes.let { if (theme.prefix in it) it else it + theme.prefix },
-        show = { if (it.isEmpty()) "none" else "\"${it.replace("{n}", "1")}\"" },
-    ) { v -> vm.updateTheme { it.copy(prefix = v) } }
 
     editing?.let { which ->
         val initial = when (which) {

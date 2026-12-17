@@ -28,6 +28,7 @@ import com.asnidev.sysreadout.data.EntryStyle
 import com.asnidev.sysreadout.data.Gesture
 import com.asnidev.sysreadout.data.GestureKind
 import com.asnidev.sysreadout.data.HAlign
+import com.asnidev.sysreadout.data.HomePages
 import com.asnidev.sysreadout.data.VAlign
 import com.asnidev.sysreadout.data.LauncherPrefs
 import com.asnidev.sysreadout.data.LaunchHistory
@@ -35,6 +36,7 @@ import com.asnidev.sysreadout.data.Usage
 import com.asnidev.sysreadout.data.LockMode
 import com.asnidev.sysreadout.data.LogLayout
 import com.asnidev.sysreadout.data.MonitorPrefs
+import com.asnidev.sysreadout.data.PageBackground
 import com.asnidev.sysreadout.data.Preset
 import com.asnidev.sysreadout.data.Presets
 import com.asnidev.sysreadout.data.SettingsStore
@@ -53,6 +55,7 @@ import com.asnidev.sysreadout.monitor.ShellConsent
 import com.asnidev.sysreadout.monitor.ShellSwitch
 import com.asnidev.sysreadout.monitor.ShizukuBridge
 import com.asnidev.sysreadout.monitor.ShellSetup
+import com.asnidev.sysreadout.system.BackgroundImages
 import com.asnidev.sysreadout.system.CrashGuard
 import com.asnidev.sysreadout.system.Torch
 import com.asnidev.sysreadout.system.SystemActions
@@ -64,6 +67,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -77,6 +81,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 enum class Screen { HOME, DRAWER, SETTINGS }
@@ -95,6 +101,8 @@ data class HomePreview(
     val hAlign: HAlign? = null,
     val vAlign: VAlign? = null,
     val shizuku: Boolean? = null,
+    val pages: Int? = null,
+    val loop: Boolean? = null,
 ) {
     fun applyTo(m: MonitorPrefs): MonitorPrefs = shizuku?.let { m.copy(shizuku = it) } ?: m
 
@@ -107,6 +115,9 @@ data class HomePreview(
         showDate = showDate ?: p.showDate,
         hAlign = hAlign ?: p.hAlign,
         vAlign = vAlign ?: p.vAlign,
+        pagesEnabled = pages?.let { it > 1 } ?: p.pagesEnabled,
+        pageCount = pages?.coerceIn(1, HomePages.MAX) ?: p.pageCount,
+        loopPages = loop ?: p.loopPages,
     )
 }
 
@@ -374,6 +385,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** How many menu entries fit in the home screen's free vertical space; set by the home layout. */
     var menuCapacity by mutableIntStateOf(Int.MAX_VALUE)
 
+    /** The same for a page without the clock and date, which has more room. */
+    var menuCapacityNoClock by mutableIntStateOf(Int.MAX_VALUE)
+
+    private fun capacityOf(page: Int): Int {
+        val p = prefs.value
+        return if (HomePages.showsClock(page, HomePages.shownCount(p, safeMode.value), p.clockPage)) menuCapacity else menuCapacityNoClock
+    }
+
+    /** The home page on screen, from 0; set by the home pager. */
+    var currentPage by mutableIntStateOf(0)
+
+    /** Bumped to send the home pager back to the first page. */
+    var firstPageRequests by mutableIntStateOf(0)
+        private set
+
+    fun showFirstPage() {
+        currentPage = 0
+        firstPageRequests++
+    }
+
     fun label(entry: AppEntry): String = prefs.value.renames[entry.key] ?: entry.label
 
     fun launch(key: AppKey): Boolean {
@@ -432,32 +463,71 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         scope.launch { store.update(transform) }
     }
 
-    /** False when the home screen has no vertical room left. */
-    fun pin(key: AppKey): Boolean {
-        val p = prefs.value
-        if (key in p.pinned) return true
-        if (p.pinned.size >= menuCapacity) return false
-        update { it.copy(pinned = it.pinned + key) }
+    // --- wallpapers. A null page is the main wallpaper. ---
+
+    // One change at a time, so a cleanup never deletes an image that is being set.
+    private val backgroundFiles = Mutex()
+
+    private suspend fun setBackground(page: Int?, transform: (PageBackground) -> PageBackground) {
+        var files = emptySet<String>()
+        store.update {
+            val next = if (page == null) {
+                it.copy(mainBackground = transform(it.mainBackground))
+            } else {
+                val value = transform(PageBackground.of(it.pageBackgrounds, page))
+                it.copy(pageBackgrounds = PageBackground.with(it.pageBackgrounds, page, value))
+            }
+            files = PageBackground.used(next.mainBackground, next.pageBackgrounds)
+            next
+        }
+        // Only after the change is saved: replaced images go.
+        withContext(Dispatchers.IO) { BackgroundImages.prune(getApplication(), files) }
+    }
+
+    fun updateBackground(page: Int?, transform: (PageBackground) -> PageBackground) {
+        scope.launch { backgroundFiles.withLock { setBackground(page, transform) } }
+    }
+
+    /**
+     * Puts a copy of the image at [uri] behind [page], sized for a [width] by [height]
+     * screen. False if it can't be used. Runs on even if the settings are closed.
+     */
+    suspend fun importBackground(uri: Uri, page: Int?, width: Int, height: Int): Boolean = scope.async {
+        backgroundFiles.withLock {
+            val name = withContext(Dispatchers.IO) { BackgroundImages.import(getApplication(), uri, width, height) }
+                ?: return@withLock false
+            runCatching { setBackground(page) { PageBackground.picked(it, name) } }
+                .onFailure { Log.w(TAG, "couldn't save the background", it) }
+                .isSuccess
+        }
+    }.await()
+
+    /** False when that home page has no vertical room left. */
+    fun pin(key: AppKey, page: Int = 0): Boolean {
+        val list = HomePages.listOf(prefs.value, page)
+        if (key in list) return true
+        if (list.size >= capacityOf(page)) return false
+        update { HomePages.pin(it, page, key) }
         return true
     }
 
-    fun unpin(key: AppKey) = update { it.copy(pinned = it.pinned - key) }
+    fun unpin(key: AppKey, page: Int = 0) = update { HomePages.unpin(it, page, key) }
 
-    fun move(key: AppKey, delta: Int) = update {
-        val list = it.pinned.toMutableList()
-        val from = list.indexOf(key)
-        // Not in the saved list (any more): nothing to move. Checked first, as an empty
-        // list has no index range to clamp to.
-        if (from < 0) return@update it
-        val to = (from + delta).coerceIn(0, list.lastIndex)
-        if (from == to) it else it.copy(pinned = list.apply { add(to, removeAt(from)) })
+    fun move(key: AppKey, page: Int, delta: Int) = update { HomePages.move(it, page, key, delta) }
+
+    /** False when the target page has no vertical room left. */
+    fun moveToPage(key: AppKey, from: Int, to: Int): Boolean {
+        val target = HomePages.listOf(prefs.value, to)
+        if (key !in target && target.size >= capacityOf(to)) return false
+        update { HomePages.moveToPage(it, from, to, key) }
+        return true
     }
 
     fun rename(key: AppKey, label: String) = update {
         it.copy(renames = if (label.isBlank()) it.renames - key else it.renames + (key to label.trim()))
     }
 
-    fun hide(key: AppKey) = update { it.copy(hidden = it.hidden + key, pinned = it.pinned - key) }
+    fun hide(key: AppKey) = update { HomePages.unpinEverywhere(it.copy(hidden = it.hidden + key), key) }
     fun unhide(key: AppKey) = update { it.copy(hidden = it.hidden - key) }
 
     // --- log rows ---
@@ -507,6 +577,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateTheme(transform: (Theme) -> Theme) {
         scope.launch { store.updateTheme(transform) }
+    }
+
+    /** A preset brings its own background, so custom wallpaper goes off. True if it was on. */
+    fun applyPreset(preset: Theme): Boolean {
+        val wasCustom = prefs.value.customWallpaper
+        updateTheme { preset }
+        if (wasCustom) update { it.copy(customWallpaper = false) }
+        return wasCustom
     }
 
     fun savePreset(name: String) {
