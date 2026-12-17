@@ -16,7 +16,7 @@ class PagesStoreTest {
     @Test
     fun pageSettingsRoundTrip() {
         val saved = LauncherPrefs(
-            pageCount = 3, loopPages = true, pageIndicator = false,
+            pageCount = 3, loopPages = true, pageIndicator = false, clockPage = 2,
             extraPages = listOf(listOf(a, b), emptyList(), listOf(b), emptyList()),
         )
         val p = mutablePreferencesOf()

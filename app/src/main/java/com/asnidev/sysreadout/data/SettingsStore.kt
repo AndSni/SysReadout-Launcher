@@ -95,6 +95,7 @@ class SettingsStore(private val context: Context) {
         val pageCount = int("page_count")
         val loopPages = bool("loop_pages")
         val pageIndicator = bool("page_indicator")
+        val clockPage = int("clock_page")
         val hidden = strs("hidden")
         val renames = strs("renames")
         val showClock = bool("show_clock")
@@ -329,6 +330,7 @@ class SettingsStore(private val context: Context) {
             pageCount = (p.typed(K.pageCount) ?: base.pageCount).coerceIn(1, HomePages.MAX),
             loopPages = p.typed(K.loopPages) ?: base.loopPages,
             pageIndicator = p.typed(K.pageIndicator) ?: base.pageIndicator,
+            clockPage = (p.typed(K.clockPage) ?: base.clockPage).coerceIn(0, HomePages.MAX),
         )
 
         internal fun writePages(p: MutablePreferences, v: LauncherPrefs) {
@@ -336,6 +338,7 @@ class SettingsStore(private val context: Context) {
             p[K.pageCount] = v.pageCount.coerceIn(1, HomePages.MAX)
             p[K.loopPages] = v.loopPages
             p[K.pageIndicator] = v.pageIndicator
+        p[K.clockPage] = v.clockPage.coerceIn(0, HomePages.MAX)
         }
 
         /** Every key this version reads, by name, with its type name (see Backup.typeOf). */

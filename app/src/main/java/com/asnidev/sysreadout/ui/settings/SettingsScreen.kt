@@ -174,6 +174,11 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     Stepper("pages", "${prefs.pageCount}", onMinus = { addPages(-1) }, onPlus = { addPages(1) })
     Toggle("loop pages", prefs.loopPages) { v -> vm.update { it.copy(loopPages = v) } }
     Toggle("page indicator", prefs.pageIndicator) { v -> vm.update { it.copy(pageIndicator = v) } }
+    if (prefs.pageCount > 1 && (prefs.showClock || prefs.showDate)) {
+        val on = if (prefs.clockPage in 1..prefs.pageCount) prefs.clockPage else 0
+        val choose = { delta: Int -> vm.update { it.copy(clockPage = (on + delta).coerceIn(0, it.pageCount)) } }
+        Stepper("clock and date on", if (on == 0) "all pages" else "page $on", onMinus = { choose(-1) }, onPlus = { choose(1) })
+    }
 
     LockScreenSection(vm)
 

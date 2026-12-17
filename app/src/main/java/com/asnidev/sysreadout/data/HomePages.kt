@@ -12,6 +12,13 @@ object HomePages {
 
     fun shownCount(prefs: LauncherPrefs, safeMode: Boolean): Int = if (safeMode) 1 else prefs.pageCount.coerceIn(1, MAX)
 
+    /**
+     * Whether [page] has the clock and date. A chosen page that is not shown (the page
+     * count went down) puts them on every page, so they never just disappear.
+     */
+    fun showsClock(page: Int, shown: Int, clockPage: Int): Boolean =
+        clockPage !in 1..shown || clockPage == page + 1
+
     /** With more than one page, a swipe left or right turns the page instead. */
     fun swipeActionsActive(pageCount: Int): Boolean = pageCount <= 1
 

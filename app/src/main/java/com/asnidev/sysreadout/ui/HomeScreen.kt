@@ -218,7 +218,18 @@ private fun HomeGroup(
         },
         horizontalAlignment = horizontal,
     ) {
-        if (prefs.showClock || prefs.showDate) {
+        // Height of the clock block and the space under it, worked out from the text so that
+        // a page without it knows the room on a page with it, and the other way round.
+        val clockHeight = with(density) {
+            val clock = if (prefs.showClock) measurer.measure("0", styled.clock).size.height.toDp() else 0.dp
+            val date = if (prefs.showDate) {
+                measurer.measure("0", styled.date).size.height.toDp() + 4.dp + EntryPadV * 2
+            } else 0.dp
+            if (prefs.showClock || prefs.showDate) clock + date + 16.dp else 0.dp
+        }
+        val clockHere = HomePages.showsClock(page, pages, prefs.clockPage)
+
+        if (clockHere && (prefs.showClock || prefs.showDate)) {
             ClockBlock(prefs.showClock, prefs.showDate, horizontal, prefs.entryStyle, haze, styled)
             Spacer(Modifier.height(16.dp))
         }
@@ -227,7 +238,12 @@ private fun HomeGroup(
         // its maximum is still the free space left by the clock, which caps the entries.
         BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth()) {
             val capacity = ((maxHeight + EntryGap) / rowHeight).toInt().coerceAtLeast(1)
-            LaunchedEffect(capacity) { vm.menuCapacity = capacity }
+            val other = if (clockHere) maxHeight + clockHeight else maxHeight - clockHeight
+            val otherCapacity = ((other + EntryGap) / rowHeight).toInt().coerceAtLeast(1)
+            LaunchedEffect(capacity, otherCapacity, clockHere) {
+                vm.menuCapacity = if (clockHere) capacity else otherCapacity
+                vm.menuCapacityNoClock = if (clockHere) otherCapacity else capacity
+            }
 
             // Entries come first: the indicator shows only if there is room left under them,
             // so turning pages on never pushes a pinned app off the screen.

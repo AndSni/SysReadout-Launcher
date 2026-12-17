@@ -44,6 +44,8 @@ data class LauncherPrefs(
     val pageCount: Int = 1,
     val loopPages: Boolean = false,
     val pageIndicator: Boolean = true,
+    /** The home page with the clock and date, from 1; 0 puts them on every page. */
+    val clockPage: Int = 0,
     val hidden: Set<AppKey> = emptySet(),
     val renames: Map<AppKey, String> = emptyMap(),
     val showClock: Boolean = true,

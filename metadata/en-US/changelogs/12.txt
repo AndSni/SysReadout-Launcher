@@ -1,2 +1,2 @@
-New: optional home pages (settings › home › pages, up to 5). Each page has its own app list; swipe left or right to change page, with an optional loop and a page indicator. Pin, move and remove apps per page. While pages are on, the swipe left/right actions are off. With one page (the default) nothing changes.
+New: optional home pages (settings › home › pages, up to 5). Each page has its own app list; swipe left or right to change page, with an optional loop and a page indicator. Show the clock and date on all pages or one. Pin, move and remove apps per page. While pages are on, the swipe left/right actions are off. With one page (the default) nothing changes.
 New: you can hide the empty home hint (settings › home).

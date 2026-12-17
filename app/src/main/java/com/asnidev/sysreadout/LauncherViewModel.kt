@@ -379,6 +379,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** How many menu entries fit in the home screen's free vertical space; set by the home layout. */
     var menuCapacity by mutableIntStateOf(Int.MAX_VALUE)
 
+    /** The same for a page without the clock and date, which has more room. */
+    var menuCapacityNoClock by mutableIntStateOf(Int.MAX_VALUE)
+
+    private fun capacityOf(page: Int): Int {
+        val p = prefs.value
+        return if (HomePages.showsClock(page, p.pageCount, p.clockPage)) menuCapacity else menuCapacityNoClock
+    }
+
     /** The home page on screen, from 0; set by the home pager. */
     var currentPage by mutableIntStateOf(0)
 
@@ -453,7 +461,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun pin(key: AppKey, page: Int = 0): Boolean {
         val list = HomePages.listOf(prefs.value, page)
         if (key in list) return true
-        if (list.size >= menuCapacity) return false
+        if (list.size >= capacityOf(page)) return false
         update { HomePages.pin(it, page, key) }
         return true
     }
@@ -465,7 +473,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** False when the target page has no vertical room left. */
     fun moveToPage(key: AppKey, from: Int, to: Int): Boolean {
         val target = HomePages.listOf(prefs.value, to)
-        if (key !in target && target.size >= menuCapacity) return false
+        if (key !in target && target.size >= capacityOf(to)) return false
         update { HomePages.moveToPage(it, from, to, key) }
         return true
     }

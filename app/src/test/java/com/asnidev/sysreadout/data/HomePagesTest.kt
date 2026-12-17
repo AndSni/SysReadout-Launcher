@@ -130,4 +130,13 @@ class HomePagesTest {
         }
         assertEquals(0, HomePages.firstPagerPage(2, 3, loop = false))
     }
+
+    @Test
+    fun theClockIsOnEveryPageOrOnTheChosenOne() {
+        for (page in 0..2) assertTrue(HomePages.showsClock(page, 3, 0))
+        assertEquals(listOf(false, true, false), (0..2).map { HomePages.showsClock(it, 3, 2) })
+        // The chosen page is gone: every page shows it again.
+        for (page in 0..1) assertTrue(HomePages.showsClock(page, 2, 3))
+        assertTrue(HomePages.showsClock(0, 1, 2))
+    }
 }
