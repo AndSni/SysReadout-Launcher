@@ -71,6 +71,8 @@ sealed interface Page {
     data object About : Page { override val title = "about" }
     data object Crt : Page { override val title = "crt effects" }
     data object Shizuku : Page { override val title = "shell access" }
+    data object Backgrounds : Page { override val title = "page backgrounds" }
+    data class Background(val page: Int) : Page { override val title get() = "page ${page + 1}" }
 
     companion object {
         /** Top-level pages by name, for `--es page <name>`. */
@@ -115,6 +117,8 @@ fun SettingsScreen(vm: LauncherViewModel) {
                     Page.About -> AboutPage()
                     Page.Crt -> CrtPage(vm)
                     Page.Shizuku -> ShizukuPage(vm)
+                    Page.Backgrounds -> BackgroundsPage(vm, open)
+                    is Page.Background -> BackgroundPage(vm, page.page)
                 }
             }
         }
@@ -179,6 +183,7 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
         val choose = { delta: Int -> vm.update { it.copy(clockPage = (on + delta).coerceIn(0, it.pageCount)) } }
         Stepper("clock and date on", if (on == 0) "all pages" else "page $on", onMinus = { choose(-1) }, onPlus = { choose(1) })
     }
+    Link("page backgrounds") { open(Page.Backgrounds) }
 
     LockScreenSection(vm)
 
@@ -332,7 +337,7 @@ private fun BackupSection(vm: LauncherViewModel) {
     Link("restore backup", "from a file ›") {
         pick.launchOr(context, "no app to pick a file with", arrayOf("application/json", "text/plain", "application/octet-stream"))
     }
-    Note("home, drawer, log, look, presets, monitor settings, launch history and imported fonts. no contacts, log data or wallpaper images are in it. restoring keeps this phone's lock-screen settings.")
+    Note("home, drawer, log, look, presets, monitor settings, launch history and imported fonts. no contacts, log data, wallpaper or background images are in it. restoring keeps this phone's lock-screen settings.")
 
     restoring?.let { backup ->
         AlertDialog(

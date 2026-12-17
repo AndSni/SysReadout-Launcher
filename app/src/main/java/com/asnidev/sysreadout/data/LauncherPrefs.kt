@@ -44,6 +44,9 @@ data class LauncherPrefs(
     val pageCount: Int = 1,
     val loopPages: Boolean = false,
     val pageIndicator: Boolean = true,
+    /** By page from 0; empty means every page has the theme's background. */
+    val pageBackgrounds: List<PageBackground> = emptyList(),
+    val backgroundEffect: BackgroundEffect = BackgroundEffect.FADE,
     /** The home page with the clock and date, from 1; 0 puts them on every page. */
     val clockPage: Int = 0,
     val hidden: Set<AppKey> = emptySet(),

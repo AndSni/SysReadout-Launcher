@@ -96,6 +96,8 @@ class SettingsStore(private val context: Context) {
         val loopPages = bool("loop_pages")
         val pageIndicator = bool("page_indicator")
         val clockPage = int("clock_page")
+        val pageBackgrounds = str("page_backgrounds")
+        val backgroundEffect = str("background_effect")
         val hidden = strs("hidden")
         val renames = strs("renames")
         val showClock = bool("show_clock")
@@ -331,6 +333,9 @@ class SettingsStore(private val context: Context) {
             loopPages = p.typed(K.loopPages) ?: base.loopPages,
             pageIndicator = p.typed(K.pageIndicator) ?: base.pageIndicator,
             clockPage = (p.typed(K.clockPage) ?: base.clockPage).coerceIn(0, HomePages.MAX),
+            pageBackgrounds = p.typed(K.pageBackgrounds)?.let(PageBackground::decode) ?: base.pageBackgrounds,
+            backgroundEffect = BackgroundEffect.entries.firstOrNull { it.name == p.typed(K.backgroundEffect) }
+                ?: base.backgroundEffect,
         )
 
         internal fun writePages(p: MutablePreferences, v: LauncherPrefs) {
@@ -338,7 +343,9 @@ class SettingsStore(private val context: Context) {
             p[K.pageCount] = v.pageCount.coerceIn(1, HomePages.MAX)
             p[K.loopPages] = v.loopPages
             p[K.pageIndicator] = v.pageIndicator
-        p[K.clockPage] = v.clockPage.coerceIn(0, HomePages.MAX)
+            p[K.clockPage] = v.clockPage.coerceIn(0, HomePages.MAX)
+            p[K.pageBackgrounds] = PageBackground.encode(v.pageBackgrounds)
+            p[K.backgroundEffect] = v.backgroundEffect.name
         }
 
         /** Every key this version reads, by name, with its type name (see Backup.typeOf). */

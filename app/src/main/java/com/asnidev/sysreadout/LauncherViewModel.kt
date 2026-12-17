@@ -36,6 +36,7 @@ import com.asnidev.sysreadout.data.Usage
 import com.asnidev.sysreadout.data.LockMode
 import com.asnidev.sysreadout.data.LogLayout
 import com.asnidev.sysreadout.data.MonitorPrefs
+import com.asnidev.sysreadout.data.PageBackground
 import com.asnidev.sysreadout.data.Preset
 import com.asnidev.sysreadout.data.Presets
 import com.asnidev.sysreadout.data.SettingsStore
@@ -54,6 +55,7 @@ import com.asnidev.sysreadout.monitor.ShellConsent
 import com.asnidev.sysreadout.monitor.ShellSwitch
 import com.asnidev.sysreadout.monitor.ShizukuBridge
 import com.asnidev.sysreadout.monitor.ShellSetup
+import com.asnidev.sysreadout.system.BackgroundImages
 import com.asnidev.sysreadout.system.CrashGuard
 import com.asnidev.sysreadout.system.Torch
 import com.asnidev.sysreadout.system.SystemActions
@@ -65,6 +67,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -78,6 +81,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 enum class Screen { HOME, DRAWER, SETTINGS }
@@ -456,6 +461,40 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun update(transform: (LauncherPrefs) -> LauncherPrefs) {
         scope.launch { store.update(transform) }
     }
+
+    // --- page backgrounds ---
+
+    // One change at a time, so a cleanup never deletes an image that is being set.
+    private val backgroundFiles = Mutex()
+
+    private suspend fun setBackground(page: Int, transform: (PageBackground) -> PageBackground) {
+        var files = emptySet<String>()
+        store.update {
+            val next = PageBackground.with(it.pageBackgrounds, page, transform(PageBackground.of(it.pageBackgrounds, page)))
+            files = PageBackground.files(next)
+            it.copy(pageBackgrounds = next)
+        }
+        // Only after the change is saved: replaced images go.
+        withContext(Dispatchers.IO) { BackgroundImages.prune(getApplication(), files) }
+    }
+
+    fun updatePageBackground(page: Int, transform: (PageBackground) -> PageBackground) {
+        scope.launch { backgroundFiles.withLock { setBackground(page, transform) } }
+    }
+
+    /**
+     * Puts a copy of the image at [uri] behind [page], sized for a [width] by [height]
+     * screen. False if it can't be used. Runs on even if the settings are closed.
+     */
+    suspend fun importBackground(uri: Uri, page: Int, width: Int, height: Int): Boolean = scope.async {
+        backgroundFiles.withLock {
+            val name = withContext(Dispatchers.IO) { BackgroundImages.import(getApplication(), uri, width, height) }
+                ?: return@withLock false
+            runCatching { setBackground(page) { PageBackground.Image(name, (it as? PageBackground.Image)?.dim ?: 0) } }
+                .onFailure { Log.w(TAG, "couldn't save the background", it) }
+                .isSuccess
+        }
+    }.await()
 
     /** False when that home page has no vertical room left. */
     fun pin(key: AppKey, page: Int = 0): Boolean {

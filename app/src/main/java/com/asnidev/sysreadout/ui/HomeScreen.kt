@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -69,14 +68,13 @@ private val SwipeThreshold = 72.dp
 private enum class Swipe { UP, DOWN, LEFT, RIGHT }
 
 @Composable
-fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
+fun HomeScreen(vm: LauncherViewModel, haze: HazeState, homePager: HomePager?) {
     val context = LocalContext.current
     val styled = LocalStyled.current
     val prefs by vm.prefs.collectAsState()
     val apps by vm.apps.collectAsState()
     val safe by vm.safeMode.collectAsState()
     val byKey = remember(apps) { apps.associateBy { it.key } }
-    val pages = HomePages.shownCount(prefs, safe)
 
     val horizontal = when (prefs.hAlign) {
         HAlign.START -> Alignment.Start
@@ -108,7 +106,7 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
         )
     }
 
-    if (HomePages.swipeActionsActive(pages)) {
+    if (homePager == null) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -161,11 +159,13 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
                 }
                 .safePadding(prefs.topGapDp.dp),
         ) {
-            val loop = prefs.loopPages
-            key(pages, loop) {
-                // Not saveable: the view model holds the page.
-                val pager = remember {
-                    PagerState(HomePages.pagerPage(vm.currentPage, pages, loop)) { if (loop) Int.MAX_VALUE else pages }
+            val pages = homePager.pages
+            val loop = homePager.loop
+            val pager = homePager.state
+            key(pager) {
+                // The pager outlives the home screen: settle a swipe that was cut off by leaving it.
+                LaunchedEffect(pager) {
+                    if (pager.currentPageOffsetFraction != 0f) pager.scrollToPage(pager.currentPage)
                 }
                 LaunchedEffect(pager) {
                     snapshotFlow { pager.currentPage }.collect { vm.currentPage = HomePages.pageIndex(it, pages) }

@@ -21,6 +21,7 @@ From a full CRT terminal to a plain list of apps: every look, the log and each e
 **Launcher**
 - Pinned apps as text entries, as many as fit the screen; a searchable drawer (prefix, initials, substring; opens a single match by itself), which also lists shortcuts you add from other apps (e.g. web pages from Chrome), can search your contacts and fall back to a Google search when nothing matches (both off by default). Settings and imported fonts can be backed up to a file and restored.
 - Optional home pages (up to 5), each with its own app list; swipe left or right to change page, with an optional loop and a `[2/3]` indicator, and the clock and date on every page or one. Off by default.
+- A background for each home page: the theme's (default), a colour, a gradient or your own image, with a dim setting, and a fade or slide between pages.
 - Gestures: up for apps, down for notifications, left/right for an app you choose, double-tap to lock, long-press for settings.
 - Hidden apps, renaming, work profiles.
 - Safe mode: should it ever crash twice right after starting, it comes back as a plain launcher until you resume, with the crash report under settings › about.
