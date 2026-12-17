@@ -42,6 +42,7 @@ data class LauncherPrefs(
     val renames: Map<AppKey, String> = emptyMap(),
     val showClock: Boolean = true,
     val showDate: Boolean = true,
+    val showHint: Boolean = true,
     val showLog: Boolean = true,
     val entryStyle: EntryStyle = EntryStyle.FROSTED,
     val hAlign: HAlign = HAlign.START,

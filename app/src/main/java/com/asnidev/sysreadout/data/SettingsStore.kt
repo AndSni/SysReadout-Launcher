@@ -95,6 +95,7 @@ class SettingsStore(private val context: Context) {
         val renames = strs("renames")
         val showClock = bool("show_clock")
         val showDate = bool("show_date")
+        val showHint = bool("show_hint")
         val showLog = bool("show_log")
         val entryStyle = str("entry_style")
         val hAlign = str("h_align")
@@ -226,6 +227,7 @@ class SettingsStore(private val context: Context) {
             }?.toMap() ?: d.renames,
             showClock = p.typed(K.showClock) ?: d.showClock,
             showDate = p.typed(K.showDate) ?: d.showDate,
+            showHint = p.typed(K.showHint) ?: d.showHint,
             showLog = p.typed(K.showLog) ?: d.showLog,
             entryStyle = enumOr(p.typed(K.entryStyle), d.entryStyle),
             hAlign = enumOr(p.typed(K.hAlign), d.hAlign),
@@ -264,6 +266,7 @@ class SettingsStore(private val context: Context) {
         p[K.renames] = v.renames.map { (k, label) -> "${k.encode()}\t$label" }.toSet()
         p[K.showClock] = v.showClock
         p[K.showDate] = v.showDate
+        p[K.showHint] = v.showHint
         p[K.showLog] = v.showLog
         p[K.entryStyle] = v.entryStyle.name
         p[K.hAlign] = v.hAlign.name

@@ -156,7 +156,7 @@ fun HomeScreen(vm: LauncherViewModel, haze: HazeState) {
                     verticalArrangement = Arrangement.spacedBy(EntryGap),
                     horizontalAlignment = horizontal,
                 ) {
-                    if (entries.isEmpty()) {
+                    if (entries.isEmpty() && prefs.showHint) {
                         val ink = styled.date.color
                         Text(
                             styled.text(StyleElement.DATE, "swipe up for apps · long-press one to pin it"),

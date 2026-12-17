@@ -164,6 +164,7 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     Section("home")
     Toggle("clock", prefs.showClock) { v -> vm.update { it.copy(showClock = v) } }
     Toggle("date", prefs.showDate) { v -> vm.update { it.copy(showDate = v) } }
+    Toggle("empty home hint", prefs.showHint) { v -> vm.update { it.copy(showHint = v) } }
     Toggle("log background", prefs.showLog) { v -> vm.update { it.copy(showLog = v) } }
     Cycle("entry style", prefs.entryStyle, EntryStyle.entries) { v -> vm.update { it.copy(entryStyle = v) } }
     Cycle("horizontal align", prefs.hAlign, HAlign.entries) { v -> vm.update { it.copy(hAlign = v) } }

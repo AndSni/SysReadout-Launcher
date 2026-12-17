@@ -71,7 +71,7 @@ Long-press an empty part of the home screen. The header (`sysreadout --config �
 - **screens › appearance**: presets, colours, fonts, CRT effects ([section 7](#7-appearance)).
 - **screens › log**: banner, rows, system monitor, stream ([sections 5](#5-the-log) and [6](#6-the-system-monitor)).
 - **screens › shell access**: the optional deeper monitor through Shizuku or root, with a guided setup ([section 6](#shell-access-shizuku-or-root)).
-- **home**: clock, date, log background on/off, entry style, horizontal alignment, vertical position.
+- **home**: clock, date, empty home hint on/off (the "swipe up for apps" text that shows while nothing is pinned), log background on/off, entry style, horizontal alignment, vertical position.
 - **lock screen**: [section 8](#8-lock-screen).
 - **drawer**, **gestures**, **hidden apps**, **about & licenses**.
 - **backup**: *save backup* writes every setting (home, drawer, log, look, presets, monitor), the launch history and your imported fonts to a `.json` file wherever you choose; *restore backup* reads one back and replaces your current settings after asking. Contacts, log data and wallpaper images aren't in it. Pinned apps that aren't installed on the phone you restore to simply don't show.
