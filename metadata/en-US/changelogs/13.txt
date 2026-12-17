@@ -1,3 +1,5 @@
-New: custom wallpaper (settings › appearance): a colour, a gradient or your own image, with dim and preview. With pages on, each page can have its own (settings › page configuration), with fade or slide.
-Settings are reorganised: short main screen with sub-pages. New "enable pages" switch; if you use pages, it is already on.
-Applying a preset switches custom wallpaper off. No new permission. Image files are not part of backups.
+New: optional home pages (up to 5), each with its own apps, with loop, page indicator and the clock on all pages or one.
+New: custom wallpaper: a colour, a gradient or your image, per page if you like, with fade or slide.
+New: you can hide the empty home hint.
+Settings are now grouped in sub-pages; turn on pages with "enable pages".
+A preset switches custom wallpaper off. With pages on, swipe left/right actions are off. No new permission.
