@@ -5,7 +5,7 @@ The launcher:
 * Gestures: swipe up for apps, down for notifications, left/right for an app of your choice, double-tap to lock, long-press for settings.
 * Hidden apps, renaming, work profiles.
 * Optional: up to 5 home pages with their own app lists (left/right then changes the page).
-* Optional: a background for each page (colour, gradient or your own image), with fade or slide between pages.
+* Optional: a custom wallpaper (colour, gradient or your own image), one for all pages or one per page, with fade or slide between pages.
 * Optional: hide the status bar, and set a gap under the camera or screen edge.
 * Switch the log off and it is simply a clean, quiet list of apps.
 

@@ -41,10 +41,16 @@ data class LauncherPrefs(
     val pinned: List<AppKey> = emptyList(),
     /** Home pages 2 to 5 (see HomePages). */
     val extraPages: List<List<AppKey>> = emptyList(),
+    /** Off shows one page; the count, lists and page settings stay. */
+    val pagesEnabled: Boolean = false,
     val pageCount: Int = 1,
     val loopPages: Boolean = false,
     val pageIndicator: Boolean = true,
-    /** By page from 0; empty means every page has the theme's background. */
+    /** Off shows the theme's background on every page; the wallpapers stay saved. */
+    val customWallpaper: Boolean = false,
+    /** The wallpaper of every page that has none of its own. */
+    val mainBackground: PageBackground = PageBackground.FromTheme,
+    /** By page from 0; empty means every page shows the main wallpaper. */
     val pageBackgrounds: List<PageBackground> = emptyList(),
     val backgroundEffect: BackgroundEffect = BackgroundEffect.FADE,
     /** The home page with the clock and date, from 1; 0 puts them on every page. */

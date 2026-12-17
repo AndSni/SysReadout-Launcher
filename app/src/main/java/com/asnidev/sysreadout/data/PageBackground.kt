@@ -15,7 +15,7 @@ enum class BackgroundEffect { FADE, SLIDE }
 
 /** What is behind one home page. Colours are opaque ARGB. */
 sealed interface PageBackground {
-    /** The theme's background (or OLED black): what every page has by default. */
+    /** No wallpaper of its own: the theme's background, or for a page the main wallpaper. */
     data object FromTheme : PageBackground
 
     data class Solid(val color: Long) : PageBackground
@@ -38,6 +38,7 @@ sealed interface PageBackground {
         const val MAX_DIM = 80
         const val DIM_STEP = 5
         const val ANGLE_STEP = 15
+        const val NEW_IMAGE_DIM = 40
 
         // Far above what five entries need; a backup's text is not parsed beyond it.
         private const val MAX_TEXT = 8 * 1024
@@ -55,6 +56,25 @@ sealed interface PageBackground {
         }
 
         fun files(list: List<PageBackground>): Set<String> = list.mapNotNull { (it as? Image)?.file }.toSet()
+
+        /** Every image file in use, also while custom wallpaper is off. */
+        fun used(main: PageBackground, pages: List<PageBackground>): Set<String> = files(pages + main)
+
+        /** What to draw on each of the [count] shown pages; empty draws the theme's background everywhere. */
+        fun wallpapers(custom: Boolean, main: PageBackground, pages: List<PageBackground>, count: Int): List<PageBackground> {
+            if (!custom) return emptyList()
+            // With one page, a page's own wallpaper does not apply.
+            val list = if (count <= 1) {
+                listOf(main)
+            } else {
+                List(count) { page -> of(pages, page).takeUnless { it == FromTheme } ?: main }
+            }
+            return if (list.all { it == FromTheme }) emptyList() else list
+        }
+
+        /** A newly picked [file]; an image that replaces an image keeps its dim. */
+        fun picked(previous: PageBackground, file: String): Image =
+            Image(file, (previous as? Image)?.dim ?: NEW_IMAGE_DIM)
 
         /** [color] darkened by [dim] percent. */
         fun dimmed(color: Long, dim: Int): Long {
@@ -95,6 +115,14 @@ sealed interface PageBackground {
             val root = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
             val list = List(HomePages.MAX) { i -> root.optJSONObject(i)?.let(::fromJson) ?: FromTheme }
             return if (list.all { it == FromTheme }) emptyList() else list
+        }
+
+        fun encodeOne(background: PageBackground): String = toJson(background).toString()
+
+        /** One entry, as untrusted as [decode]'s text. */
+        fun decodeOne(text: String): PageBackground {
+            if (text.length > MAX_TEXT) return FromTheme
+            return runCatching { JSONObject(text) }.getOrNull()?.let(::fromJson) ?: FromTheme
         }
 
         private fun toJson(b: PageBackground): JSONObject = when (b) {

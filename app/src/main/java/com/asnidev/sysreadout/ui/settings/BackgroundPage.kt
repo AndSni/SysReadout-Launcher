@@ -45,43 +45,62 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private fun summary(b: PageBackground) = when (b) {
-    PageBackground.FromTheme -> "theme"
+    PageBackground.FromTheme -> "main"
     is PageBackground.Solid -> "colour"
     is PageBackground.Gradient -> "gradient"
     is PageBackground.Image -> "image"
 }
 
-/** One row for each home page, and how they change on a swipe. */
+/** How many home pages there are, how they change, and the wallpaper of each. */
 @Composable
-fun BackgroundsPage(vm: LauncherViewModel, open: (Page) -> Unit) {
+fun PageConfigPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     val prefs by vm.prefs.collectAsState()
-    Section("page backgrounds")
-    (0 until prefs.pageCount.coerceIn(1, HomePages.MAX)).forEach { page ->
-        Link("page ${page + 1}", summary(PageBackground.of(prefs.pageBackgrounds, page)) + " ›") {
-            open(Page.Background(page))
-        }
+    Section("pages")
+    if (!prefs.pagesEnabled) {
+        Note("pages are off; switch on \"enable pages\" on the main settings page.")
+        return
     }
-    if (prefs.pageCount > 1) {
-        Cycle("background effect", prefs.backgroundEffect, BackgroundEffect.entries) { v ->
-            vm.update { it.copy(backgroundEffect = v) }
-        }
-        Note("fade: one background turns into the next as you swipe. slide: the backgrounds move with the pages.")
+    val pages = HomePages.shownCount(prefs, safeMode = false)
+    val addPages = { delta: Int -> vm.update { it.copy(pageCount = (it.pageCount + delta).coerceIn(2, HomePages.MAX)) } }
+    Stepper("pages", "$pages", onMinus = { addPages(-1) }, onPlus = { addPages(1) })
+    Toggle("loop pages", prefs.loopPages) { v -> vm.update { it.copy(loopPages = v) } }
+    Toggle("page indicator", prefs.pageIndicator) { v -> vm.update { it.copy(pageIndicator = v) } }
+    if (prefs.showClock || prefs.showDate) {
+        val on = if (prefs.clockPage in 1..pages) prefs.clockPage else 0
+        val choose = { delta: Int -> vm.update { it.copy(clockPage = (on + delta).coerceIn(0, pages)) } }
+        Stepper("clock and date on", if (on == 0) "all pages" else "page $on", onMinus = { choose(-1) }, onPlus = { choose(1) })
     }
-    Note("a page with its own background uses it instead of the theme's, and of oled black. colours and gradients are in your sysreadout backup; image files are not.")
+    Cycle("background effect", prefs.backgroundEffect, BackgroundEffect.entries) { v ->
+        vm.update { it.copy(backgroundEffect = v) }
+    }
+    Note("fade: one wallpaper turns into the next as you swipe. slide: the wallpapers move with the pages.")
+
+    Section("wallpapers")
+    if (prefs.customWallpaper) {
+        (0 until pages).forEach { page ->
+            Link("page ${page + 1}", summary(PageBackground.of(prefs.pageBackgrounds, page)) + " ›") {
+                open(Page.Background(page))
+            }
+        }
+        Note("a page set to main shows the main wallpaper (appearance › wallpaper). colours and gradients are in your sysreadout backup; image files are not.")
+    } else {
+        Note("custom wallpaper is off, so every page has the preset's background.")
+        Link("appearance") { open(Page.Appearance) }
+    }
 }
 
 private enum class ColorSlot { COLOR, FROM, TO }
 
 @Composable
-fun BackgroundPage(vm: LauncherViewModel, page: Int) {
+fun BackgroundPage(vm: LauncherViewModel, page: Int?) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val prefs by vm.prefs.collectAsState()
     val theme by vm.theme.collectAsState()
-    val current = PageBackground.of(prefs.pageBackgrounds, page)
+    val current = if (page == null) prefs.mainBackground else PageBackground.of(prefs.pageBackgrounds, page)
     var picking by remember { mutableStateOf<ColorSlot?>(null) }
-    val set = { value: PageBackground -> vm.updatePageBackground(page) { value } }
+    val set = { value: PageBackground -> vm.updateBackground(page) { value } }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -103,11 +122,14 @@ fun BackgroundPage(vm: LauncherViewModel, page: Int) {
         )
     }
 
-    Preview(vm, if (prefs.oled) theme.oled() else theme, current)
+    // A page without its own wallpaper shows the main one.
+    val shown = if (page != null && current == PageBackground.FromTheme) prefs.mainBackground else current
+    Preview(vm, if (prefs.oled) theme.oled() else theme, shown)
 
-    Section("page ${page + 1}")
+    Section(if (page == null) "wallpaper" else "page ${page + 1}")
+    if (!prefs.customWallpaper) Note("custom wallpaper is off; switch it on under appearance.")
     fun mark(on: Boolean) = if (on) "[x]" else "[ ]"
-    Link("theme", mark(current == PageBackground.FromTheme)) { set(PageBackground.FromTheme) }
+    Link(if (page == null) "theme colour" else "main", mark(current == PageBackground.FromTheme)) { set(PageBackground.FromTheme) }
     Link("colour", mark(current is PageBackground.Solid)) {
         if (current !is PageBackground.Solid) set(PageBackground.Solid(theme.background or 0xFF000000L))
     }
@@ -152,10 +174,10 @@ fun BackgroundPage(vm: LauncherViewModel, page: Int) {
             is PageBackground.Gradient -> if (which == ColorSlot.TO) current.to else current.from
             else -> theme.background
         }
-        ColorDialog("background colour", initial, onDismiss = { picking = null }) { picked ->
+        ColorDialog("wallpaper colour", initial, onDismiss = { picking = null }) { picked ->
             val c = picked or 0xFF000000L // a page background is never see-through
             picking = null
-            vm.updatePageBackground(page) {
+            vm.updateBackground(page) {
                 when {
                     it is PageBackground.Solid && which == ColorSlot.COLOR -> it.copy(color = c)
                     it is PageBackground.Gradient && which == ColorSlot.FROM -> it.copy(from = c)

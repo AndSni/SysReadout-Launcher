@@ -62,6 +62,63 @@ class PageBackgroundTest {
     }
 
     @Test
+    fun theMainWallpaperRoundTripsThroughTheStore() {
+        for (main in list) {
+            val saved = LauncherPrefs(customWallpaper = true, mainBackground = main)
+            val p = mutablePreferencesOf()
+            SettingsStore.writePages(p, saved)
+            assertEquals(saved, SettingsStore.readPages(p, LauncherPrefs()))
+        }
+    }
+
+    @Test
+    fun aBrokenMainWallpaperIsTheTheme() {
+        val bad = listOf(
+            "", "x", "[]", "{".repeat(5_000), "{\"a\":".repeat(100_000),
+            """{"type":"image","file":"../datastore/x"}""", """{"type":"video"}""",
+        )
+        for (text in bad) {
+            val p = mutablePreferencesOf(stringPreferencesKey("main_background") to text)
+            val read = SettingsStore.readPages(p, LauncherPrefs())
+            assertEquals(PageBackground.FromTheme, read.mainBackground)
+            assertEquals(false, read.customWallpaper)
+        }
+    }
+
+    @Test
+    fun withCustomWallpaperOffNothingIsDrawn() {
+        assertEquals(emptyList<PageBackground>(), PageBackground.wallpapers(false, list[1], list, 3))
+    }
+
+    @Test
+    fun themePagesShowTheMainWallpaper() {
+        val main = PageBackground.Image(file, 40)
+        assertEquals(listOf(main, list[1], list[2]), PageBackground.wallpapers(true, main, list, 3))
+        assertEquals(listOf(main, main), PageBackground.wallpapers(true, main, emptyList(), 2))
+    }
+
+    @Test
+    fun withOnePageOnlyTheMainWallpaperApplies() {
+        val pages = listOf<PageBackground>(PageBackground.Solid(0xFF000000))
+        assertEquals(listOf(list[2]), PageBackground.wallpapers(true, list[2], pages, 1))
+        assertEquals(emptyList<PageBackground>(), PageBackground.wallpapers(true, PageBackground.FromTheme, pages, 1))
+    }
+
+    @Test
+    fun theMainImageIsKeptWithThePageImages() {
+        val other = "bg-11111111-89ab-cdef-0123-456789abcdef.jpg"
+        assertEquals(setOf(file, other), PageBackground.used(PageBackground.Image(other), list))
+        assertEquals(setOf(other), PageBackground.used(PageBackground.Image(other), emptyList()))
+    }
+
+    @Test
+    fun aNewImageIsDimmedAndAReplacedOneKeepsItsDim() {
+        assertEquals(PageBackground.Image(file, 40), PageBackground.picked(PageBackground.FromTheme, file))
+        assertEquals(PageBackground.Image(file, 40), PageBackground.picked(list[1], file))
+        assertEquals(PageBackground.Image(file, 10), PageBackground.picked(PageBackground.Image(file, 10), file))
+    }
+
+    @Test
     fun blendFollowsThePager() {
         assertEquals(PageBackground.Blend(1, 2, 0.25f), PageBackground.blend(1, 0.25f, 3, false))
         assertEquals(PageBackground.Blend(0, 1, 0.75f), PageBackground.blend(1, -0.25f, 3, false))

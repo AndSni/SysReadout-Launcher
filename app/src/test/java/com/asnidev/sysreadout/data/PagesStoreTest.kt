@@ -1,5 +1,6 @@
 package com.asnidev.sysreadout.data
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -72,9 +73,30 @@ class PagesStoreTest {
     }
 
     @Test
+    fun aMissingEnabledKeyFollowsThePageCount() {
+        for ((count, on) in listOf(1 to false, 2 to true, 5 to true)) {
+            val p = mutablePreferencesOf(intPreferencesKey("page_count") to count)
+            assertEquals(on, SettingsStore.readPages(p, LauncherPrefs()).pagesEnabled)
+        }
+        assertEquals(false, SettingsStore.readPages(mutablePreferencesOf(), LauncherPrefs()).pagesEnabled)
+    }
+
+    @Test
+    fun aSavedEnabledKeyWins() {
+        val p = mutablePreferencesOf(
+            intPreferencesKey("page_count") to 3,
+            booleanPreferencesKey("pages_enabled") to false,
+        )
+        assertEquals(false, SettingsStore.readPages(p, LauncherPrefs()).pagesEnabled)
+    }
+
+    @Test
     fun theStoreKnowsThePageKeyTypes() {
         val types = SettingsStore.knownTypes
         assertEquals("int", types["page_count"])
+        assertEquals("bool", types["pages_enabled"])
+        assertEquals("bool", types["custom_wallpaper"])
+        assertEquals("string", types["main_background"])
         assertEquals("bool", types["loop_pages"])
         assertEquals("bool", types["page_indicator"])
         assertEquals("string", types["pages_extra"])

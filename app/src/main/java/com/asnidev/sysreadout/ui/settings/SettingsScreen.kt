@@ -43,7 +43,6 @@ import com.asnidev.sysreadout.Screen
 import com.asnidev.sysreadout.data.AppKey
 import com.asnidev.sysreadout.data.Backup
 import com.asnidev.sysreadout.data.ContactAction
-import com.asnidev.sysreadout.data.EntryStyle
 import com.asnidev.sysreadout.data.HAlign
 import com.asnidev.sysreadout.data.HomePages
 import com.asnidev.sysreadout.data.LockMode
@@ -71,13 +70,32 @@ sealed interface Page {
     data object About : Page { override val title = "about" }
     data object Crt : Page { override val title = "crt effects" }
     data object Shizuku : Page { override val title = "shell access" }
-    data object Backgrounds : Page { override val title = "page backgrounds" }
+    data object Home : Page { override val title = "home screen" }
+    data object Pages : Page { override val title = "page configuration" }
+    data object Drawer : Page { override val title = "app drawer" }
+    data object Gestures : Page { override val title = "gestures" }
+    data object Lock : Page { override val title = "lock screen" }
+    data object Backup : Page { override val title = "backup" }
+    data object Wallpaper : Page { override val title = "wallpaper" }
     data class Background(val page: Int) : Page { override val title get() = "page ${page + 1}" }
 
     companion object {
         /** Top-level pages by name, for `--es page <name>`. */
-        fun byName(name: String): Page? = if (name.equals("shizuku", ignoreCase = true)) Shizuku else listOf(Log, Appearance, About, Crt, Shizuku)
-            .firstOrNull { it.title.substringBefore(' ') == name.lowercase() }
+        fun byName(name: String): Page? = when (name.lowercase()) {
+            "appearance" -> Appearance
+            "home" -> Home
+            "pages" -> Pages
+            "log" -> Log
+            "drawer" -> Drawer
+            "lock" -> Lock
+            "gestures" -> Gestures
+            "shizuku", "shell" -> Shizuku
+            "backup" -> Backup
+            "about" -> About
+            "crt" -> Crt
+            "wallpaper" -> Wallpaper
+            else -> null
+        }
     }
 }
 
@@ -117,7 +135,13 @@ fun SettingsScreen(vm: LauncherViewModel) {
                     Page.About -> AboutPage()
                     Page.Crt -> CrtPage(vm)
                     Page.Shizuku -> ShizukuPage(vm)
-                    Page.Backgrounds -> BackgroundsPage(vm, open)
+                    Page.Home -> HomeSettingsPage(vm)
+                    Page.Pages -> PageConfigPage(vm, open)
+                    Page.Drawer -> DrawerPage(vm)
+                    Page.Gestures -> GesturesPage(vm)
+                    Page.Lock -> LockScreenSection(vm)
+                    Page.Backup -> BackupSection(vm)
+                    Page.Wallpaper -> BackgroundPage(vm, null)
                     is Page.Background -> BackgroundPage(vm, page.page)
                 }
             }
@@ -125,27 +149,17 @@ fun SettingsScreen(vm: LauncherViewModel) {
     }
 }
 
+private const val KOFI_URL = "https://ko-fi.com/asnidev"
+
 private enum class Picking { LEFT, RIGHT }
 
 @Composable
 private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     val context = LocalContext.current
     val prefs by vm.prefs.collectAsState()
-    val apps by vm.apps.collectAsState()
     val monitor by vm.monitor.collectAsState()
     val shell by vm.shell.state.collectAsState()
     val safe by vm.safeMode.collectAsState()
-    var picking by remember { mutableStateOf<Picking?>(null) }
-
-    fun appName(key: AppKey?): String =
-        key?.let { k -> apps.firstOrNull { it.key == k }?.let(vm::label) } ?: "none"
-
-    fun describe(g: Gesture): String = when (g.kind) {
-        GestureKind.NONE -> "none"
-        GestureKind.APP -> appName(g.app)
-        else -> g.kind.title
-    }
-    var choosing by remember { mutableStateOf<Picking?>(null) }
 
     if (safe) {
         Section("safe mode")
@@ -163,31 +177,41 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
 
     Section("screens")
     Link("appearance", "fonts · colours · presets ›") { open(Page.Appearance) }
+    Link("home screen") { open(Page.Home) }
+    Toggle("enable pages", prefs.pagesEnabled) { v ->
+        vm.update { it.copy(pagesEnabled = v, pageCount = if (v) it.pageCount.coerceAtLeast(2) else it.pageCount) }
+    }
+    if (prefs.pagesEnabled) Link("page configuration") { open(Page.Pages) }
     Link("log", "${prefs.logRows.size} rows ›") { open(Page.Log) }
-    Link("shell access", shellSummary(monitor, shell) + " ›") { open(Page.Shizuku) }
+    Link("app drawer") { open(Page.Drawer) }
+    Link("lock screen") { open(Page.Lock) }
 
-    Section("home")
+    Section("system")
+    Link("gestures") { open(Page.Gestures) }
+    Link("shell access", shellSummary(monitor, shell) + " ›") { open(Page.Shizuku) }
+    Link("backup") { open(Page.Backup) }
+    Link("about & licenses") { open(Page.About) }
+    Link("support me on ko-fi") { SystemActions.openUrl(context, KOFI_URL) }
+}
+
+@Composable
+private fun HomeSettingsPage(vm: LauncherViewModel) {
+    val prefs by vm.prefs.collectAsState()
+    Section("home screen")
     Toggle("clock", prefs.showClock) { v -> vm.update { it.copy(showClock = v) } }
     Toggle("date", prefs.showDate) { v -> vm.update { it.copy(showDate = v) } }
     Toggle("empty home hint", prefs.showHint) { v -> vm.update { it.copy(showHint = v) } }
-    Toggle("log background", prefs.showLog) { v -> vm.update { it.copy(showLog = v) } }
-    Cycle("entry style", prefs.entryStyle, EntryStyle.entries) { v -> vm.update { it.copy(entryStyle = v) } }
     Cycle("horizontal align", prefs.hAlign, HAlign.entries) { v -> vm.update { it.copy(hAlign = v) } }
     Cycle("vertical position", prefs.vAlign, VAlign.entries) { v -> vm.update { it.copy(vAlign = v) } }
-    val addPages = { delta: Int -> vm.update { it.copy(pageCount = (it.pageCount + delta).coerceIn(1, HomePages.MAX)) } }
-    Stepper("pages", "${prefs.pageCount}", onMinus = { addPages(-1) }, onPlus = { addPages(1) })
-    Toggle("loop pages", prefs.loopPages) { v -> vm.update { it.copy(loopPages = v) } }
-    Toggle("page indicator", prefs.pageIndicator) { v -> vm.update { it.copy(pageIndicator = v) } }
-    if (prefs.pageCount > 1 && (prefs.showClock || prefs.showDate)) {
-        val on = if (prefs.clockPage in 1..prefs.pageCount) prefs.clockPage else 0
-        val choose = { delta: Int -> vm.update { it.copy(clockPage = (on + delta).coerceIn(0, it.pageCount)) } }
-        Stepper("clock and date on", if (on == 0) "all pages" else "page $on", onMinus = { choose(-1) }, onPlus = { choose(1) })
-    }
-    Link("page backgrounds") { open(Page.Backgrounds) }
+}
 
-    LockScreenSection(vm)
+@Composable
+private fun DrawerPage(vm: LauncherViewModel) {
+    val context = LocalContext.current
+    val prefs by vm.prefs.collectAsState()
+    val apps by vm.apps.collectAsState()
 
-    Section("drawer")
+    Section("app drawer")
     Toggle("open keyboard", prefs.autoKeyboard) { v -> vm.update { it.copy(autoKeyboard = v) } }
     Toggle("launch single match", prefs.autoLaunch) { v -> vm.update { it.copy(autoLaunch = v) } }
     Toggle("sort by history", prefs.sortByHistory) { v -> vm.update { it.copy(sortByHistory = v) } }
@@ -212,8 +236,32 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
         Note("when nothing matches, the drawer offers to search google for what you typed (tap it or press go). it opens in your browser; nothing is sent until you do.")
     }
 
+    Section("hidden apps")
+    val hidden = apps.filter { it.key in prefs.hidden }
+    if (hidden.isEmpty()) Text("  (none)", style = Type.row, color = Palette.dim)
+    hidden.forEach { app -> Link(vm.label(app), "[unhide]") { vm.unhide(app.key) } }
+}
+
+@Composable
+private fun GesturesPage(vm: LauncherViewModel) {
+    val context = LocalContext.current
+    val prefs by vm.prefs.collectAsState()
+    val apps by vm.apps.collectAsState()
+    val safe by vm.safeMode.collectAsState()
+    var picking by remember { mutableStateOf<Picking?>(null) }
+
+    fun appName(key: AppKey?): String =
+        key?.let { k -> apps.firstOrNull { it.key == k }?.let(vm::label) } ?: "none"
+
+    fun describe(g: Gesture): String = when (g.kind) {
+        GestureKind.NONE -> "none"
+        GestureKind.APP -> appName(g.app)
+        else -> g.kind.title
+    }
+    var choosing by remember { mutableStateOf<Picking?>(null) }
+
     Section("gestures")
-    val swipes = safe || HomePages.swipeActionsActive(prefs.pageCount)
+    val swipes = HomePages.swipeActionsActive(HomePages.shownCount(prefs, safe))
     fun swipeValue(g: Gesture) = if (swipes) describe(g) else "off while pages are on"
     Link("swipe left", swipeValue(prefs.swipeLeft), enabled = swipes) { choosing = Picking.LEFT }
     Link("swipe right", swipeValue(prefs.swipeRight), enabled = swipes) { choosing = Picking.RIGHT }
@@ -235,16 +283,6 @@ private fun RootPage(vm: LauncherViewModel, open: (Page) -> Unit) {
     } else {
         Note("double-tap to lock needs Android 9 or newer.")
     }
-
-    Section("hidden apps")
-    val hidden = apps.filter { it.key in prefs.hidden }
-    if (hidden.isEmpty()) Text("  (none)", style = Type.row, color = Palette.dim)
-    hidden.forEach { app -> Link(vm.label(app), "[unhide]") { vm.unhide(app.key) } }
-
-    BackupSection(vm)
-
-    Section("about")
-    Link("about & licenses") { open(Page.About) }
 
     picking?.let { side ->
         AppPickerDialog(
@@ -337,7 +375,7 @@ private fun BackupSection(vm: LauncherViewModel) {
     Link("restore backup", "from a file ›") {
         pick.launchOr(context, "no app to pick a file with", arrayOf("application/json", "text/plain", "application/octet-stream"))
     }
-    Note("home, drawer, log, look, presets, monitor settings, launch history and imported fonts. no contacts, log data, wallpaper or background images are in it. restoring keeps this phone's lock-screen settings.")
+    Note("home, drawer, log, look, presets, monitor settings, launch history and imported fonts. no contacts, log data or wallpaper images are in it. restoring keeps this phone's lock-screen settings.")
 
     restoring?.let { backup ->
         AlertDialog(

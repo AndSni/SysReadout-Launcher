@@ -1,2 +1,3 @@
-New: a background for each home page (settings › home › page backgrounds): a colour, a gradient or your own image, with a dim setting and a live preview. When you swipe between pages, backgrounds fade or slide.
-Pages left on "theme" (the default) look as before. No new permission. Image files are not part of backups.
+New: custom wallpaper (settings › appearance): a colour, a gradient or your own image, with dim and preview. With pages on, each page can have its own (settings › page configuration), with fade or slide.
+Settings are reorganised: short main screen with sub-pages. New "enable pages" switch; if you use pages, it is already on.
+Applying a preset switches custom wallpaper off. No new permission. Image files are not part of backups.

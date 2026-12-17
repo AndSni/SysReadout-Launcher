@@ -115,6 +115,7 @@ data class HomePreview(
         showDate = showDate ?: p.showDate,
         hAlign = hAlign ?: p.hAlign,
         vAlign = vAlign ?: p.vAlign,
+        pagesEnabled = pages?.let { it > 1 } ?: p.pagesEnabled,
         pageCount = pages?.coerceIn(1, HomePages.MAX) ?: p.pageCount,
         loopPages = loop ?: p.loopPages,
     )
@@ -389,7 +390,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun capacityOf(page: Int): Int {
         val p = prefs.value
-        return if (HomePages.showsClock(page, p.pageCount, p.clockPage)) menuCapacity else menuCapacityNoClock
+        return if (HomePages.showsClock(page, HomePages.shownCount(p, safeMode.value), p.clockPage)) menuCapacity else menuCapacityNoClock
     }
 
     /** The home page on screen, from 0; set by the home pager. */
@@ -462,23 +463,28 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         scope.launch { store.update(transform) }
     }
 
-    // --- page backgrounds ---
+    // --- wallpapers. A null page is the main wallpaper. ---
 
     // One change at a time, so a cleanup never deletes an image that is being set.
     private val backgroundFiles = Mutex()
 
-    private suspend fun setBackground(page: Int, transform: (PageBackground) -> PageBackground) {
+    private suspend fun setBackground(page: Int?, transform: (PageBackground) -> PageBackground) {
         var files = emptySet<String>()
         store.update {
-            val next = PageBackground.with(it.pageBackgrounds, page, transform(PageBackground.of(it.pageBackgrounds, page)))
-            files = PageBackground.files(next)
-            it.copy(pageBackgrounds = next)
+            val next = if (page == null) {
+                it.copy(mainBackground = transform(it.mainBackground))
+            } else {
+                val value = transform(PageBackground.of(it.pageBackgrounds, page))
+                it.copy(pageBackgrounds = PageBackground.with(it.pageBackgrounds, page, value))
+            }
+            files = PageBackground.used(next.mainBackground, next.pageBackgrounds)
+            next
         }
         // Only after the change is saved: replaced images go.
         withContext(Dispatchers.IO) { BackgroundImages.prune(getApplication(), files) }
     }
 
-    fun updatePageBackground(page: Int, transform: (PageBackground) -> PageBackground) {
+    fun updateBackground(page: Int?, transform: (PageBackground) -> PageBackground) {
         scope.launch { backgroundFiles.withLock { setBackground(page, transform) } }
     }
 
@@ -486,11 +492,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
      * Puts a copy of the image at [uri] behind [page], sized for a [width] by [height]
      * screen. False if it can't be used. Runs on even if the settings are closed.
      */
-    suspend fun importBackground(uri: Uri, page: Int, width: Int, height: Int): Boolean = scope.async {
+    suspend fun importBackground(uri: Uri, page: Int?, width: Int, height: Int): Boolean = scope.async {
         backgroundFiles.withLock {
             val name = withContext(Dispatchers.IO) { BackgroundImages.import(getApplication(), uri, width, height) }
                 ?: return@withLock false
-            runCatching { setBackground(page) { PageBackground.Image(name, (it as? PageBackground.Image)?.dim ?: 0) } }
+            runCatching { setBackground(page) { PageBackground.picked(it, name) } }
                 .onFailure { Log.w(TAG, "couldn't save the background", it) }
                 .isSuccess
         }
@@ -571,6 +577,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateTheme(transform: (Theme) -> Theme) {
         scope.launch { store.updateTheme(transform) }
+    }
+
+    /** A preset brings its own background, so custom wallpaper goes off. True if it was on. */
+    fun applyPreset(preset: Theme): Boolean {
+        val wasCustom = prefs.value.customWallpaper
+        updateTheme { preset }
+        if (wasCustom) update { it.copy(customWallpaper = false) }
+        return wasCustom
     }
 
     fun savePreset(name: String) {

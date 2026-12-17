@@ -10,7 +10,8 @@ import org.json.JSONArray
 object HomePages {
     const val MAX = 5
 
-    fun shownCount(prefs: LauncherPrefs, safeMode: Boolean): Int = if (safeMode) 1 else prefs.pageCount.coerceIn(1, MAX)
+    fun shownCount(prefs: LauncherPrefs, safeMode: Boolean): Int =
+        if (safeMode || !prefs.pagesEnabled) 1 else prefs.pageCount.coerceIn(1, MAX)
 
     /**
      * Whether [page] has the clock and date. A chosen page that is not shown (the page
@@ -61,7 +62,7 @@ object HomePages {
 
     /** The shown pages that have [key]. */
     fun pagesOf(prefs: LauncherPrefs, key: AppKey): List<Int> =
-        (0 until prefs.pageCount.coerceIn(1, MAX)).filter { key in listOf(prefs, it) }
+        (0 until shownCount(prefs, safeMode = false)).filter { key in listOf(prefs, it) }
 
     // --- pager positions. A looping pager is a very long one that repeats the pages. ---
 

@@ -328,7 +328,7 @@ private fun ContactRow(vm: LauncherViewModel, contact: ContactEntry, nickname: S
             MenuItem("hide from search") {
                 menu = false
                 vm.hideContact(contact)
-                Toast.makeText(context, "hidden · settings › drawer to bring it back", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "hidden · settings › app drawer to bring it back", Toast.LENGTH_SHORT).show()
             }
         }
     }

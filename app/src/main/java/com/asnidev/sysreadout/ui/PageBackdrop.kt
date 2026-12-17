@@ -41,15 +41,17 @@ import kotlin.math.roundToInt
 class HomePager(val state: PagerState, val pages: Int, val loop: Boolean)
 
 /**
- * The page backgrounds, behind the log. Draws nothing while every page has the
- * theme's background, and nothing in safe mode (an image may be what crashed).
+ * The wallpapers, behind the log. Draws nothing while custom wallpaper is off or
+ * every page has the theme's background, and nothing in safe mode (an image may be what crashed).
  */
 @Composable
 fun PageBackdrop(vm: LauncherViewModel, pager: HomePager?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs by vm.prefs.collectAsState()
     val safe by vm.safeMode.collectAsState()
-    val list = prefs.pageBackgrounds
+    val list = PageBackground.wallpapers(
+        prefs.customWallpaper, prefs.mainBackground, prefs.pageBackgrounds, HomePages.shownCount(prefs, safe),
+    )
     if (safe || list.isEmpty()) return
     val themeColor = LocalStyled.current.background
 
@@ -94,7 +96,8 @@ fun PageBackdrop(vm: LauncherViewModel, pager: HomePager?, modifier: Modifier = 
         val blend = PageBackground.blend(
             pager.state.currentPage, pager.state.currentPageOffsetFraction, pager.pages, pager.loop,
         )
-        if (blend.fraction == 0f) {
+        // The same wallpaper on both pages stays still: sliding copies of it would show a seam.
+        if (blend.fraction == 0f || PageBackground.of(list, blend.from) == PageBackground.of(list, blend.to)) {
             draw(blend.from, 1f, false)
         } else if (prefs.backgroundEffect == BackgroundEffect.FADE) {
             draw(blend.from, 1f, false)

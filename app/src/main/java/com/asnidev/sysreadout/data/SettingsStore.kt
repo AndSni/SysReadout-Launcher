@@ -92,10 +92,13 @@ class SettingsStore(private val context: Context) {
 
         val pinned = str("pinned")
         val pagesExtra = str("pages_extra")
+        val pagesEnabled = bool("pages_enabled")
         val pageCount = int("page_count")
         val loopPages = bool("loop_pages")
         val pageIndicator = bool("page_indicator")
         val clockPage = int("clock_page")
+        val customWallpaper = bool("custom_wallpaper")
+        val mainBackground = str("main_background")
         val pageBackgrounds = str("page_backgrounds")
         val backgroundEffect = str("background_effect")
         val hidden = strs("hidden")
@@ -327,23 +330,33 @@ class SettingsStore(private val context: Context) {
         val KEPT_ON_RESTORE = setOf(SNAPSHOT_PRIVATE, LOCK_MODE)
 
         /** [base] with the home page settings from [p]; separate so unit tests can run it. */
-        internal fun readPages(p: Preferences, base: LauncherPrefs): LauncherPrefs = base.copy(
-            extraPages = p.typed(K.pagesExtra)?.let(HomePages::decodeExtra) ?: base.extraPages,
-            pageCount = (p.typed(K.pageCount) ?: base.pageCount).coerceIn(1, HomePages.MAX),
-            loopPages = p.typed(K.loopPages) ?: base.loopPages,
-            pageIndicator = p.typed(K.pageIndicator) ?: base.pageIndicator,
-            clockPage = (p.typed(K.clockPage) ?: base.clockPage).coerceIn(0, HomePages.MAX),
-            pageBackgrounds = p.typed(K.pageBackgrounds)?.let(PageBackground::decode) ?: base.pageBackgrounds,
-            backgroundEffect = BackgroundEffect.entries.firstOrNull { it.name == p.typed(K.backgroundEffect) }
-                ?: base.backgroundEffect,
-        )
+        internal fun readPages(p: Preferences, base: LauncherPrefs): LauncherPrefs {
+            val count = (p.typed(K.pageCount) ?: base.pageCount).coerceIn(1, HomePages.MAX)
+            return base.copy(
+                extraPages = p.typed(K.pagesExtra)?.let(HomePages::decodeExtra) ?: base.extraPages,
+                // 0.3.2 had no switch: more than one page means pages were in use.
+                pagesEnabled = p.typed(K.pagesEnabled) ?: (count > 1),
+                pageCount = count,
+                loopPages = p.typed(K.loopPages) ?: base.loopPages,
+                pageIndicator = p.typed(K.pageIndicator) ?: base.pageIndicator,
+                clockPage = (p.typed(K.clockPage) ?: base.clockPage).coerceIn(0, HomePages.MAX),
+                customWallpaper = p.typed(K.customWallpaper) ?: base.customWallpaper,
+                mainBackground = p.typed(K.mainBackground)?.let(PageBackground::decodeOne) ?: base.mainBackground,
+                pageBackgrounds = p.typed(K.pageBackgrounds)?.let(PageBackground::decode) ?: base.pageBackgrounds,
+                backgroundEffect = BackgroundEffect.entries.firstOrNull { it.name == p.typed(K.backgroundEffect) }
+                    ?: base.backgroundEffect,
+            )
+        }
 
         internal fun writePages(p: MutablePreferences, v: LauncherPrefs) {
             p[K.pagesExtra] = HomePages.encodeExtra(v.extraPages)
+            p[K.pagesEnabled] = v.pagesEnabled
             p[K.pageCount] = v.pageCount.coerceIn(1, HomePages.MAX)
             p[K.loopPages] = v.loopPages
             p[K.pageIndicator] = v.pageIndicator
             p[K.clockPage] = v.clockPage.coerceIn(0, HomePages.MAX)
+            p[K.customWallpaper] = v.customWallpaper
+            p[K.mainBackground] = PageBackground.encodeOne(v.mainBackground)
             p[K.pageBackgrounds] = PageBackground.encode(v.pageBackgrounds)
             p[K.backgroundEffect] = v.backgroundEffect.name
         }

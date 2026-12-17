@@ -11,7 +11,7 @@ class HomePagesTest {
     private val a = key("a")
     private val b = key("b")
     private val c = key("c")
-    private val three = LauncherPrefs(pageCount = 3)
+    private val three = LauncherPrefs(pageCount = 3, pagesEnabled = true)
 
     private fun list(p: LauncherPrefs, page: Int) = HomePages.listOf(p, page)
 
@@ -91,11 +91,19 @@ class HomePagesTest {
     }
 
     @Test
+    fun pagesSwitchedOffShowOnePageAndKeepTheLists() {
+        val off = HomePages.pin(three, 2, a).copy(pagesEnabled = false)
+        assertEquals(1, HomePages.shownCount(off, safeMode = false))
+        assertEquals(emptyList<Int>(), HomePages.pagesOf(off, a))
+        assertEquals(listOf(a), list(off.copy(pagesEnabled = true), 2))
+    }
+
+    @Test
     fun shownCountIsLimitedAndSafeModeShowsOnePage() {
         assertEquals(3, HomePages.shownCount(three, safeMode = false))
         assertEquals(1, HomePages.shownCount(three, safeMode = true))
-        assertEquals(5, HomePages.shownCount(LauncherPrefs(pageCount = 99), false))
-        assertEquals(1, HomePages.shownCount(LauncherPrefs(pageCount = -3), false))
+        assertEquals(5, HomePages.shownCount(LauncherPrefs(pageCount = 99, pagesEnabled = true), false))
+        assertEquals(1, HomePages.shownCount(LauncherPrefs(pageCount = -3, pagesEnabled = true), false))
     }
 
     @Test
